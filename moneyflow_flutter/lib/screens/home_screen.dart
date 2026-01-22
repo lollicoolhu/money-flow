@@ -368,76 +368,82 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 顶部栏（桌面/平板）
   Widget _buildTopBar(AppProvider provider) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(
-            color: Colors.grey.shade200,
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Text(
-            _navItems[_selectedIndex].label,
-            style: const TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0a0c10),
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.grey.shade900 : Colors.white,
+            border: Border(
+              bottom: BorderSide(
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                width: 1,
+              ),
             ),
           ),
-          const Spacer(),
-          // 状态指示器
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: provider.dbStatus == 'connected'
-                  ? Colors.green.shade50
-                  : provider.dbStatus == 'error'
-                      ? Colors.red.shade50
-                      : Colors.amber.shade50,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: provider.dbStatus == 'connected'
-                        ? Colors.green
-                        : provider.dbStatus == 'error'
-                            ? Colors.red
-                            : Colors.amber,
-                    shape: BoxShape.circle,
-                  ),
+          child: Row(
+            children: [
+              Text(
+                _navItems[_selectedIndex].label,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF0a0c10),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  provider.dbStatus == 'connected'
-                      ? '已连接'
+              ),
+              const Spacer(),
+              // 状态指示器
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: provider.dbStatus == 'connected'
+                      ? Colors.green.withOpacity(isDark ? 0.2 : 0.1)
                       : provider.dbStatus == 'error'
-                          ? '连接错误'
-                          : '同步中',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: provider.dbStatus == 'connected'
-                        ? Colors.green.shade700
-                        : provider.dbStatus == 'error'
-                            ? Colors.red.shade700
-                            : Colors.amber.shade700,
-                  ),
+                          ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
+                          : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ],
-            ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: provider.dbStatus == 'connected'
+                            ? Colors.green
+                            : provider.dbStatus == 'error'
+                                ? Colors.red
+                                : Colors.amber,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      provider.dbStatus == 'connected'
+                          ? '已连接'
+                          : provider.dbStatus == 'error'
+                              ? '连接错误'
+                              : '同步中',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: provider.dbStatus == 'connected'
+                            ? Colors.green.shade700
+                            : provider.dbStatus == 'error'
+                                ? Colors.red.shade700
+                                : Colors.amber.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
