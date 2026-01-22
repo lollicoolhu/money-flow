@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
+import '../utils/responsive.dart';
 import 'dashboard_screen.dart';
 import 'accounts_screen.dart';
 import 'transactions_screen.dart';
@@ -17,11 +18,18 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = [
-    const DashboardScreen(),
-    const AccountsScreen(),
-    const TransactionsScreen(),
-    const SystemLedgerScreen(),
+  final List<_NavItem> _navItems = const [
+    _NavItem(icon: Icons.dashboard, label: '仪表盘'),
+    _NavItem(icon: Icons.account_balance_wallet, label: '账户'),
+    _NavItem(icon: Icons.receipt_long, label: '交易'),
+    _NavItem(icon: Icons.book, label: '系统账本'),
+  ];
+
+  final List<Widget> _screens = const [
+    DashboardScreen(),
+    AccountsScreen(),
+    TransactionsScreen(),
+    SystemLedgerScreen(),
   ];
 
   void _handleLogout() async {
@@ -57,81 +65,348 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
+    final isDesktop = Responsive.isDesktop(context);
+    final isTablet = Responsive.isTablet(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            const Text('MoneyFlow'),
-            const SizedBox(width: 8),
-            if (provider.currentUser != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  provider.currentUser!.username,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.blue.shade700,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: '退出登录',
-            onPressed: _handleLogout,
-          ),
-        ],
-      ),
-      body: Column(
+      body: Row(
         children: [
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
+          // 侧边栏导航（平板和桌面）
+          if (isDesktop || isTablet)
+            _buildSideNav(provider, isDesktop),
+          
+          // 主内容区域
+          Expanded(
+            child: Column(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.lightbulb, color: Colors.blue.shade500),
-                ),
-                const SizedBox(width: 16),
+                // 顶部栏（仅在桌面/平板显示）
+                if (isDesktop || isTablet)
+                  _buildTopBar(provider),
+                
+                // AI 洞察卡片
+                _buildAIInsightCard(provider),
+                
+                // 内容区域
                 Expanded(
-                  child: Text(
-                    provider.aiInsight,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF334155),
+                  child: Center(
+                    child: Container(
+                      constraints: BoxConstraints(
+                        maxWidth: Responsive.getMaxWidth(context),
+                      ),
+                      child: _screens[_selectedIndex],
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
+              ],
+            ),
+          ),
+        ],
+      ),
+      
+      // 底部导航栏（仅手机）
+      bottomNavigationBar: Responsive.isMobile(context)
+          ? _buildBottomNav()
+          : null,
+      
+      // 顶部应用栏（仅手机）
+      appBar: Responsive.isMobile(context)
+          ? _buildMobileAppBar(provider)
+          : null,
+    );
+  }
+
+  // 侧边栏导航
+  Widget _buildSideNav(AppProvider provider, bool isDesktop) {
+    return Container(
+      width: isDesktop ? 280 : 80,
+      decoration: BoxDecoration(
+        color: const Color(0xFF0a0c10),
+        border: Border(
+          right: BorderSide(
+            color: Colors.white.withOpacity(0.1),
+            width: 1,
+          ),
+        ),
+      ),
+      child: Column(
+        children: [
+          // Logo 区域
+          Container(
+            padding: EdgeInsets.all(isDesktop ? 24 : 16),
+            child: Row(
+              children: [
                 Container(
-                  width: 10,
-                  height: 10,
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.account_balance_wallet,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+                if (isDesktop) ...[
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'MoneyFlow',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          '智能收支管家',
+                          style: TextStyle(
+                            color: Colors.white54,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          
+          const Divider(color: Colors.white12, height: 1),
+          
+          // 导航项
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              itemCount: _navItems.length,
+              itemBuilder: (context, index) {
+                final item = _navItems[index];
+                final isSelected = _selectedIndex == index;
+                
+                return Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isDesktop ? 12 : 8,
+                    vertical: 4,
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedIndex = index),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isDesktop ? 16 : 12,
+                          vertical: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? const Color(0xFF2563EB).withOpacity(0.15)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isSelected
+                                ? const Color(0xFF2563EB)
+                                : Colors.transparent,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              item.icon,
+                              color: isSelected
+                                  ? const Color(0xFF60A5FA)
+                                  : Colors.white54,
+                              size: 24,
+                            ),
+                            if (isDesktop) ...[
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  item.label,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.white70,
+                                    fontSize: 15,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          
+          const Divider(color: Colors.white12, height: 1),
+          
+          // 用户信息和退出
+          Padding(
+            padding: EdgeInsets.all(isDesktop ? 16 : 12),
+            child: Column(
+              children: [
+                if (isDesktop && provider.currentUser != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF60A5FA),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Center(
+                            child: Text(
+                              provider.currentUser!.username[0].toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                provider.currentUser!.username,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                '已登录',
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.5),
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _handleLogout,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 16 : 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.red.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.logout,
+                            color: Colors.red,
+                            size: 20,
+                          ),
+                          if (isDesktop) ...[
+                            const SizedBox(width: 8),
+                            const Text(
+                              '退出登录',
+                              style: TextStyle(
+                                color: Colors.red,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 顶部栏（桌面/平板）
+  Widget _buildTopBar(AppProvider provider) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          bottom: BorderSide(
+            color: Colors.grey.shade200,
+            width: 1,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Text(
+            _navItems[_selectedIndex].label,
+            style: const TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF0a0c10),
+            ),
+          ),
+          const Spacer(),
+          // 状态指示器
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: provider.dbStatus == 'connected'
+                  ? Colors.green.shade50
+                  : provider.dbStatus == 'error'
+                      ? Colors.red.shade50
+                      : Colors.amber.shade50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
                   decoration: BoxDecoration(
                     color: provider.dbStatus == 'connected'
                         ? Colors.green
@@ -141,36 +416,133 @@ class _HomeScreenState extends State<HomeScreen> {
                     shape: BoxShape.circle,
                   ),
                 ),
+                const SizedBox(width: 8),
+                Text(
+                  provider.dbStatus == 'connected'
+                      ? '已连接'
+                      : provider.dbStatus == 'error'
+                          ? '连接错误'
+                          : '同步中',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: provider.dbStatus == 'connected'
+                        ? Colors.green.shade700
+                        : provider.dbStatus == 'error'
+                            ? Colors.red.shade700
+                            : Colors.amber.shade700,
+                  ),
+                ),
               ],
             ),
-          ),
-          Expanded(child: _screens[_selectedIndex]),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => _selectedIndex = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard),
-            label: '仪表盘',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet),
-            label: '账户',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long),
-            label: '交易',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.book),
-            label: '系统账本',
           ),
         ],
       ),
     );
   }
+
+  // AI 洞察卡片
+  Widget _buildAIInsightCard(AppProvider provider) {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF60A5FA).withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.lightbulb, color: Colors.white),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              provider.aiInsight,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 底部导航栏（手机）
+  Widget _buildBottomNav() {
+    return NavigationBar(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: (index) {
+        setState(() => _selectedIndex = index);
+      },
+      destinations: _navItems
+          .map((item) => NavigationDestination(
+                icon: Icon(item.icon),
+                label: item.label,
+              ))
+          .toList(),
+    );
+  }
+
+  // 手机顶部应用栏
+  AppBar _buildMobileAppBar(AppProvider provider) {
+    return AppBar(
+      title: Row(
+        children: [
+          const Text('MoneyFlow'),
+          const SizedBox(width: 8),
+          if (provider.currentUser != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                provider.currentUser!.username,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.blue.shade700,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.logout),
+          tooltip: '退出登录',
+          onPressed: _handleLogout,
+        ),
+      ],
+    );
+  }
+}
+
+class _NavItem {
+  final IconData icon;
+  final String label;
+
+  const _NavItem({required this.icon, required this.label});
 }

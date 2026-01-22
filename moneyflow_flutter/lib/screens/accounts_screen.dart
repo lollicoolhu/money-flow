@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../providers/app_provider.dart';
 import '../models/account.dart';
 import '../constants.dart';
+import '../utils/responsive.dart';
 
 const _uuid = Uuid();
 
@@ -14,6 +15,7 @@ class AccountsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final accounts = provider.accounts;
+    final crossAxisCount = Responsive.getCrossAxisCount(context);
 
     return Scaffold(
       body: accounts.isEmpty
@@ -24,35 +26,123 @@ class AccountsScreen extends StatelessWidget {
                   Icon(Icons.account_balance_wallet, size: 64, color: Colors.grey.shade300),
                   const SizedBox(height: 16),
                   const Text('暂无账户', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                  const SizedBox(height: 24),
+                  ElevatedButton.icon(
+                    onPressed: () => _showAccountDialog(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('创建第一个账户'),
+                  ),
                 ],
               ),
             )
-          : ListView.builder(
+          : GridView.builder(
               padding: const EdgeInsets.all(16),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                childAspectRatio: Responsive.isDesktop(context) ? 2.5 : 1.8,
+              ),
               itemCount: accounts.length,
               itemBuilder: (context, index) {
                 final account = accounts[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    leading: Container(
-                      width: 4,
-                      color: _parseColor(account.color),
-                    ),
-                    title: Text(account.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(account.type),
-                    trailing: Text(
-                      '¥${account.balance.toStringAsFixed(2)}',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    onTap: () => _showAccountDialog(context, account: account),
-                  ),
-                );
+                return _buildAccountCard(context, account);
               },
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAccountDialog(context),
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildAccountCard(BuildContext context, Account account) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        onTap: () => _showAccountDialog(context, account: account),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border(
+              left: BorderSide(
+                color: _parseColor(account.color),
+                width: 4,
+              ),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          account.name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          account.type,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: _parseColor(account.color).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.account_balance_wallet,
+                      color: _parseColor(account.color),
+                      size: 24,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '余额',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '¥${account.balance.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: _parseColor(account.color),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

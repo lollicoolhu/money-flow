@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/app_provider.dart';
+import '../utils/responsive.dart';
 
 class SystemLedgerScreen extends StatelessWidget {
   const SystemLedgerScreen({super.key});
@@ -23,89 +24,83 @@ class SystemLedgerScreen extends StatelessWidget {
       if (t.category == '余额同步') syncGainTotal += t.amount;
     }
 
+    final isDesktop = Responsive.isDesktop(context);
+    final crossAxisCount = Responsive.getCrossAxisCount(context);
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
+        // 统计卡片 - 响应式网格
+        GridView.count(
+          crossAxisCount: crossAxisCount,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 16,
+          childAspectRatio: isDesktop ? 3 : 2,
           children: [
-            Expanded(
-              child: Card(
-                color: Colors.red.shade50,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '历史累计坏账',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.red.shade700,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '¥${badDebtTotal.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red.shade700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            _buildStatCard(
+              '历史累计坏账',
+              '¥${badDebtTotal.toStringAsFixed(2)}',
+              Colors.red,
+              Icons.trending_down,
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Card(
-                color: Colors.green.shade50,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '历史累计同步收益',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.green.shade700,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '¥${syncGainTotal.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green.shade700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            _buildStatCard(
+              '历史累计同步收益',
+              '¥${syncGainTotal.toStringAsFixed(2)}',
+              Colors.green,
+              Icons.trending_up,
             ),
           ],
         ),
         const SizedBox(height: 24),
-        const Text(
-          '系统调账追溯流水',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        
+        // 标题
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: const Text(
+            '系统调账追溯流水',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
         ),
         const SizedBox(height: 16),
+        
+        // 调账记录
         if (adjustments.isEmpty)
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.all(32),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(48),
               child: Column(
                 children: [
-                  Icon(Icons.check_circle, size: 64, color: Colors.green),
-                  SizedBox(height: 16),
-                  Text('尚无调账记录，您的账面非常精准'),
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: Colors.green.shade50,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.check_circle,
+                      size: 48,
+                      color: Colors.green,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    '尚无调账记录',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '您的账面非常精准',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -116,13 +111,27 @@ class SystemLedgerScreen extends StatelessWidget {
             final isLoss = tx.category == '坏账/差额调整';
 
             return Card(
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: const EdgeInsets.only(bottom: 12),
+              elevation: 2,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               child: ListTile(
-                leading: Icon(
-                  isLoss ? Icons.trending_down : Icons.trending_up,
-                  color: isLoss ? Colors.red : Colors.green,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: isLoss ? Colors.red.shade50 : Colors.green.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    isLoss ? Icons.trending_down : Icons.trending_up,
+                    color: isLoss ? Colors.red : Colors.green,
+                  ),
                 ),
-                title: Text(account.name),
+                title: Text(
+                  account.name,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 subtitle: Text('${tx.category} • ${DateFormat('yyyy-MM-dd').format(tx.date)}'),
                 trailing: Text(
                   '${isLoss ? '-' : '+'}¥${tx.amount.toStringAsFixed(2)}',
@@ -134,8 +143,68 @@ class SystemLedgerScreen extends StatelessWidget {
                 ),
               ),
             );
-          }).toList(),
+          }),
       ],
+    );
+  }
+
+  Widget _buildStatCard(String title, String value, Color color, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

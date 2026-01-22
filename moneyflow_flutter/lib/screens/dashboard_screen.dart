@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../providers/app_provider.dart';
 import '../models/transaction_type.dart';
+import '../utils/responsive.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -14,54 +15,85 @@ class DashboardScreen extends StatelessWidget {
     final transactions = provider.transactions;
 
     final totalBalance = accounts.fold<double>(0, (sum, acc) => sum + acc.balance);
+    
+    // 计算本月支出
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final monthExpenses = transactions
+        .where((t) => 
+            t.type == TransactionType.expense && 
+            t.date.isAfter(monthStart))
+        .fold<double>(0, (sum, t) => sum + t.amount);
+
+    final crossAxisCount = Responsive.getCrossAxisCount(context);
+    final isDesktop = Responsive.isDesktop(context);
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 统计卡片网格
         GridView.count(
-          crossAxisCount: 2,
+          crossAxisCount: crossAxisCount,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 16,
           crossAxisSpacing: 16,
-          childAspectRatio: 1.5,
+          childAspectRatio: isDesktop ? 2.5 : 1.5,
           children: [
-            _buildStatCard('总净资产', '¥${totalBalance.toStringAsFixed(2)}', Colors.blue),
-            _buildStatCard('账户数量', '${accounts.length}', Colors.green),
-            _buildStatCard('交易记录', '${transactions.length}', Colors.orange),
-            _buildStatCard('本月支出', '¥0.00', Colors.red),
+            _buildStatCard(
+              '总净资产',
+              '¥${totalBalance.toStringAsFixed(2)}',
+              Colors.blue,
+              Icons.account_balance,
+            ),
+            _buildStatCard(
+              '账户数量',
+              '${accounts.length}',
+              Colors.green,
+              Icons.account_balance_wallet,
+            ),
+            _buildStatCard(
+              '交易记录',
+              '${transactions.length}',
+              Colors.orange,
+              Icons.receipt_long,
+            ),
+            _buildStatCard(
+              '本月支出',
+              '¥${monthExpenses.toStringAsFixed(2)}',
+              Colors.red,
+              Icons.trending_down,
+            ),
           ],
         ),
+        
         const SizedBox(height: 24),
-        if (accounts.isNotEmpty) ...[
-          const Text(
-            '账户余额分布',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 200,
-            child: PieChart(
-              PieChartData(
-                sections: accounts.map((acc) {
-                  return PieChartSectionData(
-                    value: acc.balance,
-                    title: acc.name,
-                    color: _parseColor(acc.color),
-                    radius: 50,
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-        ],
+        
+        // 图表区域 - 响应式布局
+        if (accounts.isNotEmpty)
+          isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildAccountDistribution(accounts)),
+                    const SizedBox(width: 16),
+                    Expanded(child: _buildRecentTransactions(transactions)),
+                  ],
+                )
+              : Column(
+                  children: [
+                    _buildAccountDistribution(accounts),
+                    const SizedBox(height: 24),
+                    _buildRecentTransactions(transactions),
+                  ],
+                ),
       ],
     );
   }
 
-  Widget _buildStatCard(String title, String value, Color color) {
+  Widget _buildStatCard(String title, String value, Color color, IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -69,28 +101,240 @@ class DashboardScreen extends StatelessWidget {
           BoxShadow(
             color: Colors.black.withOpacity(0.05),
             blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              color: Colors.grey.shade600,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.grey.shade600,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
             ),
           ),
-          Text(
-            value,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountDistribution(List accounts) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '账户余额分布',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: color,
             ),
           ),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 250,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 2,
+                centerSpaceRadius: 60,
+                sections: accounts.map<PieChartSectionData>((acc) {
+                  return PieChartSectionData(
+                    value: acc.balance,
+                    title: '¥${acc.balance.toStringAsFixed(0)}',
+                    color: _parseColor(acc.color),
+                    radius: 50,
+                    titleStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          // 图例
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: accounts.map<Widget>((acc) {
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: _parseColor(acc.color),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    acc.name,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecentTransactions(List transactions) {
+    final recentTx = transactions.take(5).toList();
+    
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '最近交易',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (recentTx.isEmpty)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  '暂无交易记录',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            )
+          else
+            ...recentTx.map((tx) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: tx.type == TransactionType.income
+                            ? Colors.green.shade50
+                            : tx.type == TransactionType.expense
+                                ? Colors.red.shade50
+                                : Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        tx.type == TransactionType.income
+                            ? Icons.arrow_downward
+                            : tx.type == TransactionType.expense
+                                ? Icons.arrow_upward
+                                : Icons.swap_horiz,
+                        color: tx.type == TransactionType.income
+                            ? Colors.green
+                            : tx.type == TransactionType.expense
+                                ? Colors.red
+                                : Colors.blue,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tx.category,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          Text(
+                            tx.date.toString().split(' ')[0],
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${tx.type == TransactionType.income ? '+' : tx.type == TransactionType.expense ? '-' : ''}¥${tx.amount.toStringAsFixed(2)}',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: tx.type == TransactionType.income
+                            ? Colors.green
+                            : tx.type == TransactionType.expense
+                                ? Colors.red
+                                : Colors.blue,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     );
