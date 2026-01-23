@@ -7,7 +7,7 @@ import '../models/user.dart';
 class DatabaseService {
   static const String _storageKeyMock = 'MF_USE_MOCK_MODE';
   static const String _storageKeyUrl = 'MF_SERVER_URL';
-  static const String _defaultUrl = 'http://localhost:3000/api';
+  static const String _defaultUrl = 'http://bwhpass.2010100.xyz:2086/api';
   
   static bool _useMock = false;
   static String _serverUrl = _defaultUrl;
