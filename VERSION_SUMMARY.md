@@ -1,5 +1,47 @@
 # MoneyFlow 版本总结
 
+## 版本 2.2.2 - 布局溢出修复 (2026-01-22)
+
+**Git Commit**: 3d745d4
+
+### 主要修复
+
+#### 🐛 布局溢出问题
+- **问题**：账户页面和系统账本页面出现布局溢出警告
+- **影响**：卡片内容超出容器 39 像素，显示黄黑条纹警告
+- **原因**：使用 `mainAxisAlignment: spaceBetween` 和 `Spacer()` 导致内容超出固定高度
+
+#### 解决方案
+
+1. **账户卡片优化**
+   - 减少内边距：20px → 16px
+   - 移除 `Spacer()`，使用 `mainAxisSize.min`
+   - 减小字体：标题 16px，余额 20px
+   - 添加 `maxLines` 和 `ellipsis` 防止文字溢出
+   - 使用 `FittedBox` 自动缩放余额数字
+
+2. **系统账本统计卡片优化**
+   - 减少内边距：20px → 16px
+   - 使用 `mainAxisSize.min` 替代 `spaceBetween`
+   - 减小字体：标题 11px，数值 20px
+   - 标题支持 2 行显示
+   - 添加暗色主题支持
+
+3. **布局改进原则**
+   - 所有 Column 使用 `mainAxisSize.min`
+   - 使用 `Expanded`/`Flexible` 处理动态内容
+   - 添加 `crossAxisAlignment.start` 对齐
+   - 使用 `FittedBox` 防止数字溢出
+
+#### 测试结果
+- ✅ 无布局溢出警告
+- ✅ 账户卡片显示正常
+- ✅ 系统账本卡片显示正常
+- ✅ 响应式布局正常工作
+- ✅ 亮色/暗色主题都正常
+
+---
+
 ## 版本 2.2.1 - 加密兼容性修复 (2026-01-22)
 
 **Git Commit**: 2e005d1
