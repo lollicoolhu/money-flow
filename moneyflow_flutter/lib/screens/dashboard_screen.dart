@@ -192,29 +192,35 @@ class DashboardScreen extends StatelessWidget {
                   color: isDark ? Colors.white : Colors.black,
                 ),
               ),
-          const SizedBox(height: 24),
-          SizedBox(
-            height: 250,
-            child: PieChart(
-              PieChartData(
-                sectionsSpace: 2,
-                centerSpaceRadius: 60,
-                sections: accounts.map<PieChartSectionData>((acc) {
-                  return PieChartSectionData(
-                    value: acc.balance,
-                    title: '¥${acc.balance.toStringAsFixed(0)}',
-                    color: _parseColor(acc.color),
-                    radius: 50,
-                    titleStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 250,
+                child: PieChart(
+                  PieChartData(
+                    sectionsSpace: 2,
+                    centerSpaceRadius: 60,
+                    pieTouchData: PieTouchData(
+                      touchCallback: (FlTouchEvent event, pieTouchResponse) {
+                        if (event is FlTapUpEvent && pieTouchResponse?.touchedSection != null) {
+                          final index = pieTouchResponse!.touchedSection!.touchedSectionIndex;
+                          if (index >= 0 && index < accounts.length) {
+                            final account = accounts[index];
+                            _showAccountDetail(context, account);
+                          }
+                        }
+                      },
                     ),
-                  );
-                }).toList(),
+                    sections: accounts.map<PieChartSectionData>((acc) {
+                      return PieChartSectionData(
+                        value: acc.balance,
+                        title: '', // 移除数字显示
+                        color: _parseColor(acc.color),
+                        radius: 50,
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
-            ),
-          ),
               const SizedBox(height: 16),
               // 图例
               Wrap(
@@ -374,5 +380,69 @@ class DashboardScreen extends StatelessWidget {
 
   Color _parseColor(String hexColor) {
     return Color(int.parse(hexColor.substring(1), radix: 16) + 0xFF000000);
+  }
+
+  void _showAccountDetail(BuildContext context, dynamic account) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                color: _parseColor(account.color),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                account.name,
+                style: const TextStyle(fontSize: 18),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildDetailRow('账户类型', account.type),
+            const SizedBox(height: 12),
+            _buildDetailRow('当前余额', '¥${account.balance.toStringAsFixed(2)}'),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            color: Colors.grey.shade600,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
   }
 }
