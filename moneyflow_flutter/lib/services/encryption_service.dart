@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:encrypt/encrypt.dart';
+import 'package:pointycastle/export.dart';
 
 class EncryptionService {
   static String generateSalt() {
@@ -13,19 +14,22 @@ class EncryptionService {
 
   static Future<String> deriveKey(String password, String saltStr) async {
     final salt = base64Decode(saltStr);
-    var key = utf8.encode(password);
     
-    // PBKDF2 implementation
-    for (var i = 0; i < 1000; i++) {
-      final hmac = Hmac(sha256, salt);
-      key = Uint8List.fromList(hmac.convert(key).bytes);
-    }
+    // 使用标准 PBKDF2 实现，与 CryptoJS 兼容
+    final derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64));
+    final params = Pbkdf2Parameters(salt, 1000, 32); // 1000 iterations, 32 bytes (256 bits)
     
-    return base64Encode(key);
+    derivator.init(params);
+    final key = derivator.process(Uint8List.fromList(utf8.encode(password)));
+    
+    // 返回 Hex 字符串，与 React 版本一致
+    return key.map((b) => b.toRadixString(16).padLeft(2, '0')).join('');
   }
 
-  static Future<Map<String, String>> encrypt(Map<String, dynamic> data, String keyBase64) async {
-    final key = Key(base64Decode(keyBase64).sublist(0, 32));
+  static Future<Map<String, String>> encrypt(Map<String, dynamic> data, String keyHex) async {
+    // 将 Hex 字符串转换为字节
+    final keyBytes = _hexToBytes(keyHex);
+    final key = Key(keyBytes);
     final iv = IV.fromSecureRandom(16);
     final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
     
@@ -38,9 +42,11 @@ class EncryptionService {
     };
   }
 
-  static Future<Map<String, dynamic>> decrypt(Map<String, String> encrypted, String keyBase64) async {
+  static Future<Map<String, dynamic>> decrypt(Map<String, String> encrypted, String keyHex) async {
     try {
-      final key = Key(base64Decode(keyBase64).sublist(0, 32));
+      // 将 Hex 字符串转换为字节
+      final keyBytes = _hexToBytes(keyHex);
+      final key = Key(keyBytes);
       final iv = IV(base64Decode(encrypted['iv']!));
       final encrypter = Encrypter(AES(key, mode: AESMode.cbc));
       
@@ -49,5 +55,14 @@ class EncryptionService {
     } catch (e) {
       throw Exception('访问受限：密钥不正确或数据包已损坏。');
     }
+  }
+
+  /// 将 Hex 字符串转换为字节数组
+  static Uint8List _hexToBytes(String hex) {
+    final result = Uint8List(hex.length ~/ 2);
+    for (var i = 0; i < hex.length; i += 2) {
+      result[i ~/ 2] = int.parse(hex.substring(i, i + 2), radix: 16);
+    }
+    return result;
   }
 }
