@@ -17,7 +17,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _serverUrlController = TextEditingController();
-  final _geminiKeyController = TextEditingController();
   
   bool _isLogin = true;
   bool _loading = false;
@@ -69,7 +68,6 @@ class _AuthScreenState extends State<AuthScreen> {
         await context.read<AppProvider>().login(
           user,
           key,
-          _geminiKeyController.text.isEmpty ? null : _geminiKeyController.text,
         );
         
         // 登录成功，导航到主页
@@ -87,7 +85,6 @@ class _AuthScreenState extends State<AuthScreen> {
         await context.read<AppProvider>().login(
           newUser,
           key,
-          _geminiKeyController.text.isEmpty ? null : _geminiKeyController.text,
         );
         
         // 注册成功，导航到主页
@@ -328,20 +325,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 12),
                     ],
-                    TextField(
-                      controller: _geminiKeyController,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                      decoration: InputDecoration(
-                        labelText: 'Gemini API Key (可选)',
-                        labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                        filled: true,
-                        fillColor: Colors.black.withOpacity(0.2),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
                   ],
                   const SizedBox(height: 16),
                   TextButton(
@@ -365,7 +348,6 @@ class _AuthScreenState extends State<AuthScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     _serverUrlController.dispose();
-    _geminiKeyController.dispose();
     super.dispose();
   }
 }

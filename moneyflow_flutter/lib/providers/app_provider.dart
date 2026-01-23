@@ -7,7 +7,6 @@ import '../models/transaction_type.dart';
 import '../models/user.dart';
 import '../services/database_service.dart';
 import '../services/encryption_service.dart';
-import '../services/gemini_service.dart';
 
 class AppProvider with ChangeNotifier {
   User? _currentUser;
@@ -15,14 +14,12 @@ class AppProvider with ChangeNotifier {
   List<Account> _accounts = [];
   List<Transaction> _transactions = [];
   bool _isDataLoaded = false;
-  String _aiInsight = '正在分析您的财务状况...';
   String _dbStatus = 'connected';
 
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
   List<Transaction> get transactions => _transactions;
   bool get isDataLoaded => _isDataLoaded;
-  String get aiInsight => _aiInsight;
   String get dbStatus => _dbStatus;
 
   /// 初始化并尝试自动登录
@@ -31,7 +28,6 @@ class AppProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final username = prefs.getString('MF_USERNAME');
       final sessionKey = prefs.getString('MF_SESSION_KEY');
-      final geminiApiKey = prefs.getString('MF_GEMINI_KEY');
 
       if (username == null || sessionKey == null) {
         return false;
@@ -46,7 +42,7 @@ class AppProvider with ChangeNotifier {
       }
 
       // 尝试使用保存的密钥登录
-      await login(user, sessionKey, geminiApiKey);
+      await login(user, sessionKey);
       return true;
     } catch (e) {
       debugPrint('Auto login failed: $e');
@@ -59,10 +55,9 @@ class AppProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('MF_USERNAME');
     await prefs.remove('MF_SESSION_KEY');
-    await prefs.remove('MF_GEMINI_KEY');
   }
 
-  Future<void> login(User user, String key, String? geminiApiKey) async {
+  Future<void> login(User user, String key) async {
     try {
       _dbStatus = 'syncing';
       notifyListeners();
@@ -74,9 +69,6 @@ class AppProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('MF_USERNAME', user.username);
       await prefs.setString('MF_SESSION_KEY', key);
-      if (geminiApiKey != null && geminiApiKey.isNotEmpty) {
-        await prefs.setString('MF_GEMINI_KEY', geminiApiKey);
-      }
 
       final cloudVault = await DatabaseService.getVault(user.username);
 
@@ -96,10 +88,6 @@ class AppProvider with ChangeNotifier {
       _isDataLoaded = true;
       _dbStatus = 'connected';
       notifyListeners();
-
-      if (geminiApiKey != null && geminiApiKey.isNotEmpty) {
-        _fetchAIInsights(geminiApiKey);
-      }
     } catch (e) {
       _dbStatus = 'error';
       notifyListeners();
@@ -283,16 +271,6 @@ class AppProvider with ChangeNotifier {
     _transactions.insertAll(0, newTransactions);
     notifyListeners();
     saveData();
-  }
-
-  Future<void> _fetchAIInsights(String apiKey) async {
-    final insight = await GeminiService.getFinancialInsights(
-      _transactions,
-      _accounts,
-      apiKey,
-    );
-    _aiInsight = insight;
-    notifyListeners();
   }
 
   Future<void> logout() async {
