@@ -63,6 +63,12 @@ class DatabaseService {
 
       if (method == 'GET') {
         response = await http.get(url, headers: {'Content-Type': 'application/json'});
+      } else if (method == 'DELETE') {
+        response = await http.delete(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(body),
+        );
       } else {
         response = await http.post(
           url,
@@ -112,6 +118,10 @@ class DatabaseService {
       if (exists) {
         throw Exception('该账号名已被占用');
       }
+      // 确保新用户有 linkedUsers 字段
+      if (!user.containsKey('linkedUsers')) {
+        user['linkedUsers'] = [];
+      }
       users.add(user);
       await prefs.setString('MOCK_CLOUD_USERS', jsonEncode(users));
       return {'success': true};
@@ -129,6 +139,85 @@ class DatabaseService {
       vault.remove('username');
       vaults[username] = vault;
       await prefs.setString('MOCK_CLOUD_VAULTS', jsonEncode(vaults));
+      return {'success': true};
+    }
+
+    // 检查用户是否存在
+    if (path.startsWith('/users/check/')) {
+      final username = path.split('/').last;
+      final exists = users.any((u) => u['username'] == username);
+      return {'exists': exists};
+    }
+
+    // 添加关联用户
+    if (path == '/users/link' && method == 'POST') {
+      final username = body!['username'];
+      final linkedUsername = body['linkedUsername'];
+      
+      final userIndex = users.indexWhere((u) => u['username'] == username);
+      final linkedUserIndex = users.indexWhere((u) => u['username'] == linkedUsername);
+      
+      if (userIndex == -1) {
+        throw Exception('User not found');
+      }
+      if (linkedUserIndex == -1) {
+        throw Exception('Linked user not found');
+      }
+      if (username == linkedUsername) {
+        throw Exception('Cannot link to yourself');
+      }
+      
+      // 确保两个用户都有 linkedUsers 字段
+      if (!users[userIndex].containsKey('linkedUsers')) {
+        users[userIndex]['linkedUsers'] = [];
+      }
+      if (!users[linkedUserIndex].containsKey('linkedUsers')) {
+        users[linkedUserIndex]['linkedUsers'] = [];
+      }
+      
+      // 检查是否已经关联
+      final linkedList = List<String>.from(users[userIndex]['linkedUsers']);
+      if (linkedList.contains(linkedUsername)) {
+        throw Exception('Already linked');
+      }
+      
+      // 双向添加关联
+      users[userIndex]['linkedUsers'].add(linkedUsername);
+      users[linkedUserIndex]['linkedUsers'].add(username);
+      
+      await prefs.setString('MOCK_CLOUD_USERS', jsonEncode(users));
+      return {'success': true, 'message': 'Users linked successfully'};
+    }
+
+    // 获取关联用户列表
+    if (path.contains('/linked')) {
+      final username = path.split('/')[2];
+      final userIndex = users.indexWhere((u) => u['username'] == username);
+      if (userIndex == -1) {
+        throw Exception('User not found');
+      }
+      if (!users[userIndex].containsKey('linkedUsers')) {
+        users[userIndex]['linkedUsers'] = [];
+      }
+      return {'linkedUsers': users[userIndex]['linkedUsers']};
+    }
+
+    // 移除关联用户
+    if (path == '/users/link' && method == 'DELETE') {
+      final username = body!['username'];
+      final linkedUsername = body['linkedUsername'];
+      
+      final userIndex = users.indexWhere((u) => u['username'] == username);
+      final linkedUserIndex = users.indexWhere((u) => u['username'] == linkedUsername);
+      
+      if (userIndex != -1 && users[userIndex].containsKey('linkedUsers')) {
+        users[userIndex]['linkedUsers'].remove(linkedUsername);
+      }
+      if (linkedUserIndex != -1 && users[linkedUserIndex].containsKey('linkedUsers')) {
+        users[linkedUserIndex]['linkedUsers'].remove(username);
+      }
+      
+      await prefs.setString('MOCK_CLOUD_USERS', jsonEncode(users));
       return {'success': true};
     }
 
@@ -157,6 +246,38 @@ class DatabaseService {
     await _apiRequest('/vault/save', method: 'POST', body: {
       'username': username,
       ...vault,
+    });
+  }
+
+  /// 检查用户是否存在
+  static Future<bool> checkUserExists(String username) async {
+    final result = await _apiRequest('/users/check/${Uri.encodeComponent(username)}');
+    return result != null && result['exists'] == true;
+  }
+
+  /// 添加关联用户
+  static Future<Map<String, dynamic>> linkUser(String username, String linkedUsername) async {
+    final result = await _apiRequest('/users/link', method: 'POST', body: {
+      'username': username,
+      'linkedUsername': linkedUsername,
+    });
+    return result;
+  }
+
+  /// 获取关联用户列表
+  static Future<List<String>> getLinkedUsers(String username) async {
+    final result = await _apiRequest('/users/${Uri.encodeComponent(username)}/linked');
+    if (result != null && result['linkedUsers'] != null) {
+      return List<String>.from(result['linkedUsers']);
+    }
+    return [];
+  }
+
+  /// 移除关联用户
+  static Future<void> unlinkUser(String username, String linkedUsername) async {
+    await _apiRequest('/users/link', method: 'DELETE', body: {
+      'username': username,
+      'linkedUsername': linkedUsername,
     });
   }
 }

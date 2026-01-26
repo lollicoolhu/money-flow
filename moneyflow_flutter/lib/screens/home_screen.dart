@@ -8,6 +8,7 @@ import 'accounts_screen.dart';
 import 'transactions_screen.dart';
 import 'system_ledger_screen.dart';
 import 'auth_screen.dart';
+import 'linked_users_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -258,6 +259,56 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.all(isDesktop ? 16 : 12),
             child: Column(
               children: [
+                // 关联用户管理按钮
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const LinkedUsersScreen(),
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 16 : 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.blue.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.blue.withOpacity(0.3),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.people,
+                            color: Colors.blue,
+                            size: 20,
+                          ),
+                          if (isDesktop) ...[
+                            const SizedBox(width: 8),
+                            const Text(
+                              '关联用户',
+                              style: TextStyle(
+                                color: Colors.blue,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 if (isDesktop && provider.currentUser != null) ...[
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -479,6 +530,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
+        // 关联用户按钮
+        IconButton(
+          icon: const Icon(Icons.people),
+          tooltip: '关联用户',
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const LinkedUsersScreen(),
+              ),
+            );
+          },
+        ),
         // 状态指示器图标
         Tooltip(
           message: provider.dbStatus == 'connected'

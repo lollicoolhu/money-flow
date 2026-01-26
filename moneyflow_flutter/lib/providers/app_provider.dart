@@ -12,12 +12,14 @@ class AppProvider with ChangeNotifier {
   String? _sessionKey;
   List<Account> _accounts = [];
   List<Transaction> _transactions = [];
+  List<String> _linkedUsers = [];
   bool _isDataLoaded = false;
   String _dbStatus = 'connected';
 
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
   List<Transaction> get transactions => _transactions;
+  List<String> get linkedUsers => _linkedUsers;
   bool get isDataLoaded => _isDataLoaded;
   String get dbStatus => _dbStatus;
 
@@ -68,6 +70,14 @@ class AppProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('MF_USERNAME', user.username);
       await prefs.setString('MF_SESSION_KEY', key);
+
+      // 加载关联用户列表
+      try {
+        _linkedUsers = await DatabaseService.getLinkedUsers(user.username);
+      } catch (e) {
+        debugPrint('Failed to load linked users: $e');
+        _linkedUsers = [];
+      }
 
       final cloudVault = await DatabaseService.getVault(user.username);
 
@@ -371,7 +381,80 @@ class AppProvider with ChangeNotifier {
     _sessionKey = null;
     _accounts = [];
     _transactions = [];
+    _linkedUsers = [];
     _isDataLoaded = false;
     notifyListeners();
+  }
+
+  /// 检查用户是否存在
+  Future<bool> checkUserExists(String username) async {
+    try {
+      return await DatabaseService.checkUserExists(username);
+    } catch (e) {
+      debugPrint('Check user exists failed: $e');
+      return false;
+    }
+  }
+
+  /// 添加关联用户
+  Future<String> addLinkedUser(String linkedUsername) async {
+    if (_currentUser == null) {
+      return '请先登录';
+    }
+
+    if (linkedUsername.trim().isEmpty) {
+      return '请输入用户名';
+    }
+
+    if (linkedUsername == _currentUser!.username) {
+      return '不能关联自己';
+    }
+
+    if (_linkedUsers.contains(linkedUsername)) {
+      return '已经关联过该用户';
+    }
+
+    try {
+      // 检查用户是否存在
+      final exists = await DatabaseService.checkUserExists(linkedUsername);
+      if (!exists) {
+        return '用户不存在';
+      }
+
+      // 添加关联
+      await DatabaseService.linkUser(_currentUser!.username, linkedUsername);
+      _linkedUsers.add(linkedUsername);
+      notifyListeners();
+      return '';
+    } catch (e) {
+      debugPrint('Add linked user failed: $e');
+      return '添加失败：${e.toString()}';
+    }
+  }
+
+  /// 移除关联用户
+  Future<void> removeLinkedUser(String linkedUsername) async {
+    if (_currentUser == null) return;
+
+    try {
+      await DatabaseService.unlinkUser(_currentUser!.username, linkedUsername);
+      _linkedUsers.remove(linkedUsername);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Remove linked user failed: $e');
+      rethrow;
+    }
+  }
+
+  /// 刷新关联用户列表
+  Future<void> refreshLinkedUsers() async {
+    if (_currentUser == null) return;
+
+    try {
+      _linkedUsers = await DatabaseService.getLinkedUsers(_currentUser!.username);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Refresh linked users failed: $e');
+    }
   }
 }
