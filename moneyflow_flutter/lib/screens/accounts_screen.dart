@@ -216,6 +216,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            if (account.isShared) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: '共享账户 (${account.sharedWith.join(", ")})',
+                                child: Icon(
+                                  Icons.people,
+                                  size: 14,
+                                  color: Colors.blue.shade400,
+                                ),
+                              ),
+                            ],
                             if (isPending) ...[
                               const SizedBox(width: 6),
                               Container(
@@ -614,12 +625,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   void _showAccountDialog(BuildContext context, {Account? account}) {
+    final provider = context.read<AppProvider>();
     final nameController = TextEditingController(text: account?.name ?? '');
     String selectedType = account?.type ?? AppConstants.accountTypes[0];
     String selectedColor = account?.color ?? AppConstants.colors[0];
     final balanceController = TextEditingController(
       text: account?.balance.toString() ?? '0',
     );
+    bool isShared = account?.isShared ?? false;
+    List<String> selectedUsers = List<String>.from(account?.sharedWith ?? []);
 
     showDialog(
       context: context,
@@ -629,6 +643,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
                   controller: nameController,
@@ -677,6 +692,63 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     );
                   }).toList(),
                 ),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                // 共享账户选项
+                SwitchListTile(
+                  title: const Text('共享账户'),
+                  subtitle: const Text('与关联用户共同记账'),
+                  value: isShared,
+                  onChanged: provider.linkedUsers.isEmpty
+                      ? null
+                      : (value) {
+                          setState(() {
+                            isShared = value;
+                            if (!value) {
+                              selectedUsers.clear();
+                            }
+                          });
+                        },
+                  contentPadding: EdgeInsets.zero,
+                ),
+                if (provider.linkedUsers.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 4),
+                    child: Text(
+                      '请先添加关联用户',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ),
+                if (isShared && provider.linkedUsers.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    '选择共享用户',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ...provider.linkedUsers.map((username) {
+                    final isSelected = selectedUsers.contains(username);
+                    return CheckboxListTile(
+                      title: Text(username),
+                      value: isSelected,
+                      onChanged: (value) {
+                        setState(() {
+                          if (value == true) {
+                            selectedUsers.add(username);
+                          } else {
+                            selectedUsers.remove(username);
+                          }
+                        });
+                      },
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    );
+                  }),
+                ],
               ],
             ),
           ),
@@ -687,21 +759,36 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ),
             ElevatedButton(
               onPressed: () {
+                if (isShared && selectedUsers.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('共享账户至少需要选择一个用户'),
+                      backgroundColor: Colors.orange,
+                    ),
+                  );
+                  return;
+                }
+                
                 if (account == null) {
-                  context.read<AppProvider>().addAccount(
+                  provider.addAccount(
                     Account(
                       id: _uuid.v4(),
                       name: nameController.text,
                       type: selectedType,
                       balance: double.tryParse(balanceController.text) ?? 0,
                       color: selectedColor,
+                      isShared: isShared,
+                      sharedWith: selectedUsers,
+                      owner: provider.currentUser?.username,
                     ),
                   );
                 } else {
-                  context.read<AppProvider>().updateAccount(account.id, {
+                  provider.updateAccount(account.id, {
                     'name': nameController.text,
                     'type': selectedType,
                     'color': selectedColor,
+                    'isShared': isShared,
+                    'sharedWith': selectedUsers,
                   });
                 }
                 Navigator.pop(context);

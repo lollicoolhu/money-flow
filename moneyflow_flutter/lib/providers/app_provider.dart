@@ -144,6 +144,9 @@ class AppProvider with ChangeNotifier {
         balance: fields['balance'] ?? acc.balance,
         recordedBalance: fields['recordedBalance'] ?? acc.recordedBalance,
         color: fields['color'] ?? acc.color,
+        isShared: fields['isShared'] ?? acc.isShared,
+        sharedWith: fields['sharedWith'] ?? acc.sharedWith,
+        owner: acc.owner,
       );
       notifyListeners();
       saveData();
