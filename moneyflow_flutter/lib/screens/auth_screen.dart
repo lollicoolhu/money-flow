@@ -65,6 +65,8 @@ class _AuthScreenState extends State<AuthScreen> {
         }
 
         final key = await EncryptionService.deriveKey(password, user.salt);
+        if (!mounted) return;
+        
         await context.read<AppProvider>().login(
           user,
           key,
@@ -82,6 +84,8 @@ class _AuthScreenState extends State<AuthScreen> {
         final key = await EncryptionService.deriveKey(password, salt);
         
         await DatabaseService.registerUser(newUser);
+        if (!mounted) return;
+        
         await context.read<AppProvider>().login(
           newUser,
           key,

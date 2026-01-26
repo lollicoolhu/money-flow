@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../utils/responsive.dart';
+import '../services/database_service.dart';
 import 'dashboard_screen.dart';
 import 'accounts_screen.dart';
 import 'transactions_screen.dart';
@@ -391,50 +392,40 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const Spacer(),
-              // 状态指示器
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: provider.dbStatus == 'connected'
-                      ? Colors.green.withOpacity(isDark ? 0.2 : 0.1)
-                      : provider.dbStatus == 'error'
-                          ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
-                          : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: provider.dbStatus == 'connected'
-                            ? Colors.green
-                            : provider.dbStatus == 'error'
-                                ? Colors.red
-                                : Colors.amber,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      provider.dbStatus == 'connected'
-                          ? '已连接'
-                          : provider.dbStatus == 'error'
-                              ? '连接错误'
-                              : '同步中',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: provider.dbStatus == 'connected'
-                            ? Colors.green.shade700
-                            : provider.dbStatus == 'error'
-                                ? Colors.red.shade700
-                                : Colors.amber.shade700,
-                      ),
-                    ),
-                  ],
+              // 状态指示器 - 简化为图标
+              Tooltip(
+                message: provider.dbStatus == 'connected'
+                    ? (DatabaseService.isMock ? '演示模式' : '服务器模式 - 已连接')
+                    : provider.dbStatus == 'error'
+                        ? '连接错误'
+                        : '同步中',
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: provider.dbStatus == 'connected'
+                        ? (DatabaseService.isMock 
+                            ? Colors.amber.withOpacity(isDark ? 0.2 : 0.1)
+                            : Colors.green.withOpacity(isDark ? 0.2 : 0.1))
+                        : provider.dbStatus == 'error'
+                            ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
+                            : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    provider.dbStatus == 'connected'
+                        ? (DatabaseService.isMock ? Icons.science : Icons.cloud_done)
+                        : provider.dbStatus == 'error'
+                            ? Icons.cloud_off
+                            : Icons.cloud_sync,
+                    size: 18,
+                    color: provider.dbStatus == 'connected'
+                        ? (DatabaseService.isMock 
+                            ? Colors.amber.shade700
+                            : Colors.green.shade700)
+                        : provider.dbStatus == 'error'
+                            ? Colors.red.shade700
+                            : Colors.amber.shade700,
+                  ),
                 ),
               ),
             ],
@@ -462,6 +453,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 手机顶部应用栏
   AppBar _buildMobileAppBar(AppProvider provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     return AppBar(
       title: Row(
         children: [
@@ -486,6 +479,43 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
+        // 状态指示器图标
+        Tooltip(
+          message: provider.dbStatus == 'connected'
+              ? (DatabaseService.isMock ? '演示模式' : '服务器模式 - 已连接')
+              : provider.dbStatus == 'error'
+                  ? '连接错误'
+                  : '同步中',
+          child: Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: provider.dbStatus == 'connected'
+                  ? (DatabaseService.isMock 
+                      ? Colors.amber.withOpacity(isDark ? 0.2 : 0.1)
+                      : Colors.green.withOpacity(isDark ? 0.2 : 0.1))
+                  : provider.dbStatus == 'error'
+                      ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
+                      : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              provider.dbStatus == 'connected'
+                  ? (DatabaseService.isMock ? Icons.science : Icons.cloud_done)
+                  : provider.dbStatus == 'error'
+                      ? Icons.cloud_off
+                      : Icons.cloud_sync,
+              size: 18,
+              color: provider.dbStatus == 'connected'
+                  ? (DatabaseService.isMock 
+                      ? Colors.amber.shade700
+                      : Colors.green.shade700)
+                  : provider.dbStatus == 'error'
+                      ? Colors.red.shade700
+                      : Colors.amber.shade700,
+            ),
+          ),
+        ),
         IconButton(
           icon: const Icon(Icons.logout),
           tooltip: '退出登录',

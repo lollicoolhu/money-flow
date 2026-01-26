@@ -24,32 +24,27 @@ class SystemLedgerScreen extends StatelessWidget {
       if (t.category == '余额同步') syncGainTotal += t.amount;
     }
 
-    final isDesktop = Responsive.isDesktop(context);
-    final crossAxisCount = Responsive.getCrossAxisCount(context);
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 统计卡片 - 响应式网格
-        GridView.count(
-          crossAxisCount: crossAxisCount,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 16,
-          crossAxisSpacing: 16,
-          childAspectRatio: isDesktop ? 3 : 2,
+        // 统计卡片 - 使用 Wrap 实现自适应
+        Wrap(
+          spacing: 16,
+          runSpacing: 16,
           children: [
             _buildStatCard(
               '历史累计坏账',
               '¥${badDebtTotal.toStringAsFixed(2)}',
               Colors.red,
               Icons.trending_down,
+              context,
             ),
             _buildStatCard(
               '历史累计同步收益',
               '¥${syncGainTotal.toStringAsFixed(2)}',
               Colors.green,
               Icons.trending_up,
+              context,
             ),
           ],
         ),
@@ -107,7 +102,17 @@ class SystemLedgerScreen extends StatelessWidget {
           )
         else
           ...adjustments.map((tx) {
-            final account = accounts.firstWhere((a) => a.id == tx.accountId);
+            // 安全地查找账户
+            final account = accounts.cast<dynamic>().firstWhere(
+              (a) => a.id == tx.accountId,
+              orElse: () => null,
+            );
+            
+            // 如果账户不存在，跳过该交易
+            if (account == null) {
+              return const SizedBox.shrink();
+            }
+            
             final isLoss = tx.category == '坏账/差额调整';
 
             return Card(
@@ -132,7 +137,7 @@ class SystemLedgerScreen extends StatelessWidget {
                   account.name,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                subtitle: Text('${tx.category} • ${DateFormat('yyyy-MM-dd').format(tx.date)}'),
+                subtitle: Text('${tx.category} • ${DateFormat('yyyy年MM月').format(tx.date)}'),
                 trailing: Text(
                   '${isLoss ? '-' : '+'}¥${tx.amount.toStringAsFixed(2)}',
                   style: TextStyle(
@@ -148,74 +153,79 @@ class SystemLedgerScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildStatCard(String title, String value, Color color, IconData icon) {
-    return Builder(
-      builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: isDark ? Colors.grey.shade900 : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+  Widget _buildStatCard(String title, String value, Color color, IconData icon, BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMobile = Responsive.isMobile(context);
+    final isTablet = Responsive.isTablet(context);
+    
+    // 计算卡片宽度
+    double cardWidth;
+    if (isMobile) {
+      cardWidth = MediaQuery.of(context).size.width - 32; // 全宽
+    } else if (isTablet) {
+      cardWidth = (MediaQuery.of(context).size.width - 48) / 2; // 2列
+    } else {
+      cardWidth = (MediaQuery.of(context).size.width - 80) / 3; // 3列
+    }
+    
+    return Container(
+      width: cardWidth,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey.shade900 : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
-          child: Column(
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    fontWeight: FontWeight.w500,
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(icon, color: color, size: 18),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: color,
-                    ),
-                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color, size: 18),
+              ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
     );
   }
 }

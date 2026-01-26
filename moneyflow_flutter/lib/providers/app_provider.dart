@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:convert';
 import '../models/account.dart';
 import '../models/transaction.dart';
 import '../models/transaction_type.dart';
@@ -221,6 +220,96 @@ class AppProvider with ChangeNotifier {
     saveData();
   }
 
+  void updateTransaction(String txId, Map<String, dynamic> updates) {
+    // 先删除旧交易（恢复余额）
+    final oldTx = _transactions.firstWhere((t) => t.id == txId);
+    
+    // Reverse old balance changes
+    for (var i = 0; i < _accounts.length; i++) {
+      var acc = _accounts[i];
+      var balance = acc.balance;
+
+      if (acc.id == oldTx.accountId) {
+        if (oldTx.type == TransactionType.expense) {
+          balance += oldTx.amount;
+        } else if (oldTx.type == TransactionType.income) {
+          balance -= oldTx.amount;
+        } else if (oldTx.type == TransactionType.transfer) {
+          balance += oldTx.amount;
+        }
+      }
+
+      if (oldTx.type == TransactionType.transfer && acc.id == oldTx.toAccountId) {
+        balance -= oldTx.amount;
+      }
+
+      _accounts[i] = Account(
+        id: acc.id,
+        name: acc.name,
+        type: acc.type,
+        balance: double.parse(balance.toStringAsFixed(2)),
+        recordedBalance: acc.recordedBalance,
+        color: acc.color,
+      );
+    }
+
+    // 移除旧交易
+    _transactions.removeWhere((t) => t.id == txId);
+
+    // 创建新交易
+    final typeStr = updates['type'] as String;
+    final newType = typeStr == 'income' 
+        ? TransactionType.income 
+        : typeStr == 'expense' 
+            ? TransactionType.expense 
+            : TransactionType.transfer;
+
+    final newTx = Transaction(
+      id: txId,
+      accountId: updates['accountId'] as String,
+      toAccountId: updates['toAccountId'] as String?,
+      type: newType,
+      amount: updates['amount'] as double,
+      category: updates['category'] as String,
+      date: DateTime.parse(updates['date'] as String),
+      note: updates['note'] as String,
+    );
+
+    // 添加新交易（应用新余额）
+    _transactions.insert(0, newTx);
+    
+    for (var i = 0; i < _accounts.length; i++) {
+      var acc = _accounts[i];
+      var balance = acc.balance;
+
+      if (acc.id == newTx.accountId) {
+        if (newTx.type == TransactionType.expense) {
+          balance -= newTx.amount;
+        } else if (newTx.type == TransactionType.income) {
+          balance += newTx.amount;
+        } else if (newTx.type == TransactionType.transfer) {
+          balance -= newTx.amount;
+        }
+      }
+
+      if (newTx.type == TransactionType.transfer && acc.id == newTx.toAccountId) {
+        balance += newTx.amount;
+      }
+
+      _accounts[i] = Account(
+        id: acc.id,
+        name: acc.name,
+        type: acc.type,
+        balance: double.parse(balance.toStringAsFixed(2)),
+        recordedBalance: acc.recordedBalance,
+        color: acc.color,
+      );
+    }
+
+    notifyListeners();
+    saveData();
+  }
+
   void recordBalance(String accountId, double newBalance) {
     final index = _accounts.indexWhere((a) => a.id == accountId);
     if (index != -1) {
@@ -238,8 +327,11 @@ class AppProvider with ChangeNotifier {
     }
   }
 
-  void settleAll() {
+  void settleAll(DateTime settlementDate) {
     final newTransactions = <Transaction>[];
+    
+    // 使用结算月份的最后一天作为交易日期
+    final lastDayOfMonth = DateTime(settlementDate.year, settlementDate.month + 1, 0);
     
     for (var i = 0; i < _accounts.length; i++) {
       final acc = _accounts[i];
@@ -253,7 +345,7 @@ class AppProvider with ChangeNotifier {
           type: diff > 0 ? TransactionType.income : TransactionType.expense,
           amount: diff.abs(),
           category: diff > 0 ? '余额同步' : '坏账/差额调整',
-          date: DateTime.now(),
+          date: lastDayOfMonth,
           note: '系统自动修正',
         ));
       }
