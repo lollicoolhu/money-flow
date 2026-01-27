@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../utils/responsive.dart';
-import '../services/database_service.dart';
 import 'dashboard_screen.dart';
 import 'accounts_screen.dart';
 import 'transactions_screen.dart';
 import 'system_ledger_screen.dart';
 import 'auth_screen.dart';
-import 'linked_users_screen.dart';
+import 'shared_group_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -259,14 +258,14 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.all(isDesktop ? 16 : 12),
             child: Column(
               children: [
-                // 关联用户管理按钮
+                // 共享账本按钮
                 Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => const LinkedUsersScreen(),
+                          builder: (_) => const SharedGroupScreen(),
                         ),
                       );
                     },
@@ -277,27 +276,37 @@ class _HomeScreenState extends State<HomeScreen> {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1),
+                        color: provider.isInSharedGroup
+                            ? Colors.green.withOpacity(0.1)
+                            : Colors.purple.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: Colors.blue.withOpacity(0.3),
+                          color: provider.isInSharedGroup
+                              ? Colors.green.withOpacity(0.3)
+                              : Colors.purple.withOpacity(0.3),
                           width: 1,
                         ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
-                            Icons.people,
-                            color: Colors.blue,
+                          Icon(
+                            provider.isInSharedGroup
+                                ? Icons.group
+                                : Icons.group_add,
+                            color: provider.isInSharedGroup
+                                ? Colors.green
+                                : Colors.purple,
                             size: 20,
                           ),
                           if (isDesktop) ...[
                             const SizedBox(width: 8),
-                            const Text(
-                              '关联用户',
+                            Text(
+                              provider.isInSharedGroup ? '共享账本' : '开启共享',
                               style: TextStyle(
-                                color: Colors.blue,
+                                color: provider.isInSharedGroup
+                                    ? Colors.green
+                                    : Colors.purple,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -446,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // 状态指示器 - 简化为图标
               Tooltip(
                 message: provider.dbStatus == 'connected'
-                    ? (DatabaseService.isMock ? '演示模式' : '服务器模式 - 已连接')
+                    ? '服务器模式 - 已连接'
                     : provider.dbStatus == 'error'
                         ? '连接错误'
                         : '同步中',
@@ -454,9 +463,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
                     color: provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock 
-                            ? Colors.amber.withOpacity(isDark ? 0.2 : 0.1)
-                            : Colors.green.withOpacity(isDark ? 0.2 : 0.1))
+                        ? Colors.green.withOpacity(isDark ? 0.2 : 0.1)
                         : provider.dbStatus == 'error'
                             ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
                             : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
@@ -464,15 +471,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Icon(
                     provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock ? Icons.science : Icons.cloud_done)
+                        ? Icons.cloud_done
                         : provider.dbStatus == 'error'
                             ? Icons.cloud_off
                             : Icons.cloud_sync,
                     size: 18,
                     color: provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock 
-                            ? Colors.amber.shade700
-                            : Colors.green.shade700)
+                        ? Colors.green.shade700
                         : provider.dbStatus == 'error'
                             ? Colors.red.shade700
                             : Colors.amber.shade700,
@@ -530,14 +535,30 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
-        // 关联用户按钮
+        // 刷新按钮（用于调试）
         IconButton(
-          icon: const Icon(Icons.people),
-          tooltip: '关联用户',
+          icon: const Icon(Icons.refresh),
+          tooltip: '刷新数据',
+          onPressed: () async {
+            await provider.refreshData();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('数据已刷新')),
+              );
+            }
+          },
+        ),
+        // 共享账本按钮
+        IconButton(
+          icon: Icon(
+            provider.isInSharedGroup ? Icons.group : Icons.group_add,
+            color: provider.isInSharedGroup ? Colors.green : null,
+          ),
+          tooltip: provider.isInSharedGroup ? '共享账本' : '开启共享',
           onPressed: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => const LinkedUsersScreen(),
+                builder: (_) => const SharedGroupScreen(),
               ),
             );
           },
@@ -545,7 +566,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // 状态指示器图标
         Tooltip(
           message: provider.dbStatus == 'connected'
-              ? (DatabaseService.isMock ? '演示模式' : '服务器模式 - 已连接')
+              ? '服务器模式 - 已连接'
               : provider.dbStatus == 'error'
                   ? '连接错误'
                   : '同步中',
@@ -554,9 +575,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock 
-                      ? Colors.amber.withOpacity(isDark ? 0.2 : 0.1)
-                      : Colors.green.withOpacity(isDark ? 0.2 : 0.1))
+                  ? Colors.green.withOpacity(isDark ? 0.2 : 0.1)
                   : provider.dbStatus == 'error'
                       ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
                       : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
@@ -564,15 +583,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Icon(
               provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock ? Icons.science : Icons.cloud_done)
+                  ? Icons.cloud_done
                   : provider.dbStatus == 'error'
                       ? Icons.cloud_off
                       : Icons.cloud_sync,
               size: 18,
               color: provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock 
-                      ? Colors.amber.shade700
-                      : Colors.green.shade700)
+                  ? Colors.green.shade700
                   : provider.dbStatus == 'error'
                       ? Colors.red.shade700
                       : Colors.amber.shade700,

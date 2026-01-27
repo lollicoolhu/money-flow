@@ -216,17 +216,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (account.isShared) ...[
-                              const SizedBox(width: 6),
-                              Tooltip(
-                                message: '共享账户 (${account.sharedWith.join(", ")})',
-                                child: Icon(
-                                  Icons.people,
-                                  size: 14,
-                                  color: Colors.blue.shade400,
-                                ),
-                              ),
-                            ],
                             if (isPending) ...[
                               const SizedBox(width: 6),
                               Container(
@@ -240,6 +229,32 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             ],
                           ],
                         ),
+                        // 显示创建者信息（仅在共享组中）
+                        if (provider.isInSharedGroup) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.person_outline,
+                                size: 10,
+                                color: Colors.grey.shade500,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '创建者: ${account.createdBy}',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: account.createdBy == provider.currentUser?.username
+                                      ? Colors.blue.shade400
+                                      : Colors.grey.shade500,
+                                  fontWeight: account.createdBy == provider.currentUser?.username
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -632,8 +647,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final balanceController = TextEditingController(
       text: account?.balance.toString() ?? '0',
     );
-    bool isShared = account?.isShared ?? false;
-    List<String> selectedUsers = List<String>.from(account?.sharedWith ?? []);
 
     showDialog(
       context: context,
@@ -692,63 +705,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 16),
-                const Divider(),
-                const SizedBox(height: 8),
-                // 共享账户选项
-                SwitchListTile(
-                  title: const Text('共享账户'),
-                  subtitle: const Text('与关联用户共同记账'),
-                  value: isShared,
-                  onChanged: provider.linkedUsers.isEmpty
-                      ? null
-                      : (value) {
-                          setState(() {
-                            isShared = value;
-                            if (!value) {
-                              selectedUsers.clear();
-                            }
-                          });
-                        },
-                  contentPadding: EdgeInsets.zero,
-                ),
-                if (provider.linkedUsers.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 4),
-                    child: Text(
-                      '请先添加关联用户',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ),
-                if (isShared && provider.linkedUsers.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  const Text(
-                    '选择共享用户',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  ...provider.linkedUsers.map((username) {
-                    final isSelected = selectedUsers.contains(username);
-                    return CheckboxListTile(
-                      title: Text(username),
-                      value: isSelected,
-                      onChanged: (value) {
-                        setState(() {
-                          if (value == true) {
-                            selectedUsers.add(username);
-                          } else {
-                            selectedUsers.remove(username);
-                          }
-                        });
-                      },
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                    );
-                  }),
-                ],
               ],
             ),
           ),
@@ -759,16 +715,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ),
             ElevatedButton(
               onPressed: () {
-                if (isShared && selectedUsers.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('共享账户至少需要选择一个用户'),
-                      backgroundColor: Colors.orange,
-                    ),
-                  );
-                  return;
-                }
-                
                 if (account == null) {
                   provider.addAccount(
                     Account(
@@ -777,9 +723,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       type: selectedType,
                       balance: double.tryParse(balanceController.text) ?? 0,
                       color: selectedColor,
-                      isShared: isShared,
-                      sharedWith: selectedUsers,
-                      owner: provider.currentUser?.username,
+                      createdBy: provider.currentUser?.username ?? 'unknown',
                     ),
                   );
                 } else {
@@ -787,8 +731,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     'name': nameController.text,
                     'type': selectedType,
                     'color': selectedColor,
-                    'isShared': isShared,
-                    'sharedWith': selectedUsers,
                   });
                 }
                 Navigator.pop(context);
@@ -1028,6 +970,18 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
                     '¥${currentAccount.balance.toStringAsFixed(2)}',
                     isDark,
                   ),
+                  if (widget.provider.isInSharedGroup) ...[
+                    const Divider(height: 24),
+                    _buildInfoRow(
+                      Icons.person,
+                      '创建者',
+                      currentAccount.createdBy,
+                      isDark,
+                      valueColor: currentAccount.createdBy == widget.provider.currentUser?.username
+                          ? Colors.blue.shade600
+                          : null,
+                    ),
+                  ],
                   if (currentBadDebt > 0) ...[
                     const Divider(height: 24),
                     _buildInfoRow(

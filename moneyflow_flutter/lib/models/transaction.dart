@@ -12,6 +12,7 @@ class Transaction {
   final String category;
   final DateTime date;
   final String note;
+  final String createdBy;  // 创建者用户名
 
   Transaction({
     required this.id,
@@ -22,7 +23,8 @@ class Transaction {
     required this.category,
     required this.date,
     required this.note,
-  });
+    String? createdBy,
+  }) : createdBy = createdBy ?? 'unknown';
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -33,6 +35,7 @@ class Transaction {
     'category': category,
     'date': date.toIso8601String().split('T')[0],
     'note': note,
+    'createdBy': createdBy,
   };
 
   factory Transaction.fromJson(Map<String, dynamic> json) => Transaction(
@@ -44,5 +47,6 @@ class Transaction {
     category: json['category'] ?? '',
     date: DateTime.parse(json['date'] ?? DateTime.now().toIso8601String()),
     note: json['note'] ?? '',
+    createdBy: json['createdBy'] ?? 'unknown',
   );
 }

@@ -22,7 +22,6 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _loading = false;
   String? _error;
   bool _showSettings = false;
-  bool _useMockMode = false;
 
   @override
   void initState() {
@@ -31,9 +30,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _initializeSettings() async {
-    await DatabaseService.initialize();
     setState(() {
-      _useMockMode = DatabaseService.isMock;
       _serverUrlController.text = DatabaseService.url;
     });
   }
@@ -47,9 +44,8 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       // 保存设置
       if (_serverUrlController.text.isNotEmpty) {
-        await DatabaseService.setServerUrl(_serverUrlController.text);
+        DatabaseService.setServerUrl(_serverUrlController.text);
       }
-      await DatabaseService.setMockMode(_useMockMode);
 
       final username = _usernameController.text;
       final password = _passwordController.text;
@@ -241,64 +237,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  // 演示模式开关
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _useMockMode 
-                          ? Colors.amber.withOpacity(0.1)
-                          : Colors.white.withOpacity(0.03),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _useMockMode
-                            ? Colors.amber.withOpacity(0.3)
-                            : Colors.white.withOpacity(0.1),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _useMockMode ? Icons.science : Icons.cloud,
-                          color: _useMockMode ? Colors.amber : Colors.white.withOpacity(0.5),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _useMockMode ? '演示模式' : '服务器模式',
-                                style: TextStyle(
-                                  color: _useMockMode ? Colors.amber : Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              Text(
-                                _useMockMode 
-                                    ? '数据存储在本地，无需服务器'
-                                    : '连接到远程服务器同步数据',
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.5),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _useMockMode,
-                          onChanged: (value) {
-                            setState(() => _useMockMode = value);
-                          },
-                          activeColor: Colors.amber,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 24),
                   TextButton(
                     onPressed: () => setState(() {
                       _showSettings = !_showSettings;
@@ -310,25 +249,23 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   if (_showSettings) ...[
                     const SizedBox(height: 16),
-                    if (!_useMockMode) ...[
-                      TextField(
-                        controller: _serverUrlController,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
-                        decoration: InputDecoration(
-                          labelText: '服务器 API 地址',
-                          hintText: 'http://localhost:3000/api',
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                          labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                          filled: true,
-                          fillColor: Colors.black.withOpacity(0.2),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
+                    TextField(
+                      controller: _serverUrlController,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      decoration: InputDecoration(
+                        labelText: '服务器 API 地址',
+                        hintText: 'http://localhost:3000/api',
+                        hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+                        labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
+                        filled: true,
+                        fillColor: Colors.black.withOpacity(0.2),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                    ],
+                    ),
+                    const SizedBox(height: 12),
                   ],
                   const SizedBox(height: 16),
                   TextButton(

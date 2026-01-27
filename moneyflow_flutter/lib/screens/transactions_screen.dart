@@ -85,7 +85,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                   )
                 : isDesktop
-                    ? _buildDesktopTable(transactions, accounts)
+                    ? _buildDesktopTable(transactions, accounts, provider)
                     : _buildMobileList(transactions, accounts, provider),
           ),
         ],
@@ -99,7 +99,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _buildDesktopTable(List transactions, List accounts) {
+  Widget _buildDesktopTable(List transactions, List accounts, AppProvider provider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
     return SingleChildScrollView(
@@ -118,6 +118,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             DataColumn(label: Text('日期', style: TextStyle(fontWeight: FontWeight.bold))),
             DataColumn(label: Text('金额', style: TextStyle(fontWeight: FontWeight.bold))),
             DataColumn(label: Text('备注', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('创建者', style: TextStyle(fontWeight: FontWeight.bold))),
             DataColumn(label: Text('操作', style: TextStyle(fontWeight: FontWeight.bold))),
           ],
           rows: transactions.map<DataRow>((tx) {
@@ -129,7 +130,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             
             // 如果账户不存在，返回空行（实际上会被过滤掉）
             if (account == null) {
-              return DataRow(cells: List.filled(7, const DataCell(Text(''))));
+              return DataRow(cells: List.filled(8, const DataCell(Text(''))));
             }
             
             return DataRow(
@@ -179,6 +180,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
                 ),
                 DataCell(Text(tx.note ?? '-')),
+                DataCell(
+                  provider.isInSharedGroup
+                      ? Text(
+                          tx.createdBy,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tx.createdBy == provider.currentUser?.username
+                                ? Colors.blue.shade600
+                                : Colors.grey.shade600,
+                            fontWeight: tx.createdBy == provider.currentUser?.username
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                        )
+                      : const Text('-', style: TextStyle(color: Colors.grey)),
+                ),
                 DataCell(
                   IconButton(
                     icon: const Icon(Icons.delete, color: Colors.red, size: 20),
@@ -430,6 +447,32 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ],
                     ],
                   ),
+                  // 显示创建者信息（仅在共享组中）
+                  if (provider.isInSharedGroup) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline,
+                          size: 10,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '创建者: ${tx.createdBy}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: tx.createdBy == provider.currentUser?.username
+                                ? Colors.blue.shade400
+                                : Colors.grey.shade400,
+                            fontWeight: tx.createdBy == provider.currentUser?.username
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   
                   // 底部：日期和金额对齐
@@ -713,6 +756,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           : selectedCategory,
                       date: selectedDate,
                       note: noteController.text,
+                      createdBy: provider.currentUser?.username ?? 'unknown',
                     ),
                   );
                 } else {
@@ -1029,6 +1073,18 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                       isDark,
                     ),
                   ],
+                  if (widget.provider.isInSharedGroup) ...[
+                    const Divider(height: 24),
+                    _buildInfoRow(
+                      Icons.person,
+                      '创建者',
+                      currentTx.createdBy,
+                      isDark,
+                      valueColor: currentTx.createdBy == widget.provider.currentUser?.username
+                          ? Colors.blue.shade600
+                          : null,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1038,7 +1094,7 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String label, String value, bool isDark) {
+  Widget _buildInfoRow(IconData icon, String label, String value, bool isDark, {Color? valueColor}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1065,7 +1121,7 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : Colors.black,
+                  color: valueColor ?? (isDark ? Colors.white : Colors.black),
                 ),
               ),
             ],
