@@ -6,6 +6,7 @@ import '../models/transaction_type.dart';
 import '../models/user.dart';
 import '../services/database_service.dart';
 import '../services/encryption_service.dart';
+import '../services/backup_service.dart';
 
 class AppProvider with ChangeNotifier {
   User? _currentUser;
@@ -373,5 +374,159 @@ class AppProvider with ChangeNotifier {
     _transactions = [];
     _isDataLoaded = false;
     notifyListeners();
+  }
+
+  // ==================== 备份和恢复功能 ====================
+
+  /// 导出数据到文件
+  Future<String> exportBackup() async {
+    if (!_isDataLoaded) {
+      throw Exception('数据未加载，无法导出');
+    }
+
+    try {
+      final filePath = await BackupService.exportToFile(
+        accounts: _accounts,
+        transactions: _transactions,
+        username: _currentUser?.username,
+      );
+      return filePath;
+    } catch (e) {
+      debugPrint('Export backup failed: $e');
+      rethrow;
+    }
+  }
+
+  /// 从文件导入数据
+  Future<BackupData> importBackup() async {
+    try {
+      final backupData = await BackupService.importFromFile();
+      
+      if (!backupData.isValid()) {
+        throw Exception('备份文件数据不完整或格式错误');
+      }
+
+      return backupData;
+    } catch (e) {
+      debugPrint('Import backup failed: $e');
+      rethrow;
+    }
+  }
+
+  /// 恢复数据（替换当前数据）
+  Future<void> restoreFromBackup(BackupData backupData, {bool merge = false}) async {
+    try {
+      if (merge) {
+        // 合并模式：保留现有数据，添加新数据
+        await _mergeBackupData(backupData);
+      } else {
+        // 替换模式：完全替换现有数据
+        await _replaceWithBackupData(backupData);
+      }
+
+      // 保存到云端
+      await saveData();
+      
+      debugPrint('Data restored successfully');
+    } catch (e) {
+      debugPrint('Restore backup failed: $e');
+      rethrow;
+    }
+  }
+
+  /// 替换模式恢复
+  Future<void> _replaceWithBackupData(BackupData backupData) async {
+    _accounts = List.from(backupData.accounts);
+    _transactions = List.from(backupData.transactions);
+    _isDataLoaded = true;
+    notifyListeners();
+  }
+
+  /// 合并模式恢复
+  Future<void> _mergeBackupData(BackupData backupData) async {
+    // 合并账户（避免 ID 冲突）
+    final existingAccountIds = _accounts.map((a) => a.id).toSet();
+    final accountIdMap = <String, String>{}; // 旧ID -> 新ID 映射
+
+    for (final account in backupData.accounts) {
+      String newId = account.id;
+      
+      // 如果 ID 冲突，生成新 ID
+      if (existingAccountIds.contains(account.id)) {
+        newId = DateTime.now().millisecondsSinceEpoch.toString();
+        accountIdMap[account.id] = newId;
+      }
+
+      _accounts.add(Account(
+        id: newId,
+        name: account.name,
+        type: account.type,
+        balance: account.balance,
+        recordedBalance: account.recordedBalance,
+        color: account.color,
+      ));
+      existingAccountIds.add(newId);
+    }
+
+    // 合并交易（更新账户 ID 引用）
+    final existingTransactionIds = _transactions.map((t) => t.id).toSet();
+
+    for (final transaction in backupData.transactions) {
+      String newId = transaction.id;
+      String newAccountId = accountIdMap[transaction.accountId] ?? transaction.accountId;
+      String? newToAccountId = transaction.toAccountId != null 
+          ? (accountIdMap[transaction.toAccountId!] ?? transaction.toAccountId)
+          : null;
+
+      // 如果交易 ID 冲突，生成新 ID
+      if (existingTransactionIds.contains(transaction.id)) {
+        newId = DateTime.now().millisecondsSinceEpoch.toString();
+      }
+
+      _transactions.add(Transaction(
+        id: newId,
+        accountId: newAccountId,
+        toAccountId: newToAccountId,
+        type: transaction.type,
+        amount: transaction.amount,
+        category: transaction.category,
+        date: transaction.date,
+        note: transaction.note,
+      ));
+      existingTransactionIds.add(newId);
+    }
+
+    // 按日期排序交易
+    _transactions.sort((a, b) => b.date.compareTo(a.date));
+    notifyListeners();
+  }
+
+  /// 获取备份预览信息
+  Map<String, dynamic> getBackupPreview() {
+    return {
+      'accountCount': _accounts.length,
+      'transactionCount': _transactions.length,
+      'totalBalance': _accounts.fold<double>(0, (sum, acc) => sum + acc.balance),
+      'dateRange': _getDateRange(),
+      'categories': _getCategories(),
+    };
+  }
+
+  /// 获取交易日期范围
+  Map<String, DateTime?> _getDateRange() {
+    if (_transactions.isEmpty) {
+      return {'earliest': null, 'latest': null};
+    }
+
+    final dates = _transactions.map((t) => t.date).toList()..sort();
+    return {
+      'earliest': dates.first,
+      'latest': dates.last,
+    };
+  }
+
+  /// 获取所有分类
+  Set<String> _getCategories() {
+    return _transactions.map((t) => t.category).toSet();
   }
 }

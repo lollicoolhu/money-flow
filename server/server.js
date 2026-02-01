@@ -1,19 +1,79 @@
 const express = require('express');
 const { MongoClient } = require('mongodb');
 const cors = require('cors');
+require('dotenv').config();
 
 const app = express();
-app.use(cors());
+
+// 详细的 CORS 配置
+const corsOptions = {
+  origin: function (origin, callback) {
+    // 允许的域名列表
+    const allowedOrigins = [
+      'http://localhost:3000',
+      'http://localhost:8080',
+      'https://moneyflow-web.pages.dev',
+      'https://moneyflow-cors-proxy.workers.dev',
+      // 添加你的自定义域名
+      /\.pages\.dev$/,
+      /\.workers\.dev$/,
+    ];
+    
+    // 允许没有 origin 的请求 (如移动应用、Postman等)
+    if (!origin) return callback(null, true);
+    
+    // 检查是否在允许列表中
+    const isAllowed = allowedOrigins.some(allowedOrigin => {
+      if (typeof allowedOrigin === 'string') {
+        return origin === allowedOrigin;
+      } else if (allowedOrigin instanceof RegExp) {
+        return allowedOrigin.test(origin);
+      }
+      return false;
+    });
+    
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      console.log(`CORS blocked origin: ${origin}`);
+      callback(null, true); // 临时允许所有，生产环境应该严格控制
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: [
+    'Content-Type', 
+    'Authorization', 
+    'X-Requested-With', 
+    'Accept', 
+    'Origin',
+    'Cache-Control'
+  ],
+  optionsSuccessStatus: 200
+};
+
+app.use(cors(corsOptions));
+
+// 手动处理 OPTIONS 预检请求
+app.options('*', (req, res) => {
+  res.header('Access-Control-Allow-Origin', req.headers.origin || '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin');
+  res.header('Access-Control-Allow-Credentials', 'true');
+  res.sendStatus(200);
+});
+
 app.use(express.json());
 
-// MongoDB Atlas 连接字符串
-const url = "mongodb+srv://bookkeeping_db_user:PQAvRPXo2ZPg2VtD@bookkeeping.c4cr1tl.mongodb.net/?appName=Bookkeeping";
+// MongoDB 连接配置
+const url = process.env.MONGODB_URI || "mongodb+srv://bookkeeping_db_user:PQAvRPXo2ZPg2VtD@bookkeeping.c4cr1tl.mongodb.net/?appName=Bookkeeping";
+const dbName = process.env.MONGODB_DB_NAME || 'moneyflow_db';
 const client = new MongoClient(url);
 
 async function start() {
   await client.connect();
-  const db = client.db('moneyflow_db');
-  console.log("Connected to MongoDB");
+  const db = client.db(dbName);
+  console.log(`Connected to MongoDB database: ${dbName}`);
 
   // ==================== 认证相关 API ====================
   
@@ -37,13 +97,27 @@ async function start() {
     }
   });
 
-  // 注销用户
+  // 注销用户 - 修改验证条件
   app.post('/api/auth/delete', async (req, res) => {
     try {
       const { username, pwd } = req.body;
-      if (!username || !pwd || username.trim() !== 'thssh') {
+      if (!username || !pwd) {
         return res.status(400).json({ success: false, message: 'Invalid arguments' });
       }
+      
+      // 生成当前时分的验证码 (格式: 9527 + HHMM)
+      const now = new Date();
+      const hours = now.getHours().toString().padStart(2, '0');
+      const minutes = now.getMinutes().toString().padStart(2, '0');
+      const expectedPwd = `9527${hours}${minutes}`;
+      
+      if (pwd !== expectedPwd) {
+        return res.status(401).json({ 
+          success: false, 
+          message: 'Invalid password' 
+        });
+      }
+      
       await db.collection('vaults').deleteMany({ username });
       const result = await db.collection('users').deleteMany({ username });
       if (result.deletedCount > 0) {
@@ -83,96 +157,8 @@ async function start() {
     }
   });
 
-  // ==================== 关联用户相关 API ====================
-  
-  // 检查用户是否存在
-  app.get('/api/users/check/:username', async (req, res) => {
-    try {
-      const user = await db.collection('users').findOne({ username: req.params.username });
-      res.json({ exists: !!user });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  });
-
-  // 添加关联用户
-  app.post('/api/users/link', async (req, res) => {
-    try {
-      const { username, linkedUsername } = req.body;
-      
-      // 验证两个用户都存在
-      const user = await db.collection('users').findOne({ username });
-      const linkedUser = await db.collection('users').findOne({ username: linkedUsername });
-      
-      if (!user) {
-        return res.status(404).json({ success: false, message: 'User not found' });
-      }
-      if (!linkedUser) {
-        return res.status(404).json({ success: false, message: 'Linked user not found' });
-      }
-      
-      // 不能关联自己
-      if (username === linkedUsername) {
-        return res.status(400).json({ success: false, message: 'Cannot link to yourself' });
-      }
-      
-      // 检查是否已经关联
-      if (user.linkedUsers && user.linkedUsers.includes(linkedUsername)) {
-        return res.status(400).json({ success: false, message: 'Already linked' });
-      }
-      
-      // 双向添加关联
-      await db.collection('users').updateOne(
-        { username },
-        { $addToSet: { linkedUsers: linkedUsername } }
-      );
-      await db.collection('users').updateOne(
-        { username: linkedUsername },
-        { $addToSet: { linkedUsers: username } }
-      );
-      
-      res.json({ success: true, message: 'Users linked successfully' });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  });
-
-  // 获取关联用户列表
-  app.get('/api/users/:username/linked', async (req, res) => {
-    try {
-      const user = await db.collection('users').findOne({ username: req.params.username });
-      if (!user) {
-        return res.status(404).json({ success: false, message: 'User not found' });
-      }
-      res.json({ linkedUsers: user.linkedUsers || [] });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  });
-
-  // 移除关联用户
-  app.delete('/api/users/link', async (req, res) => {
-    try {
-      const { username, linkedUsername } = req.body;
-      
-      // 双向移除关联
-      await db.collection('users').updateOne(
-        { username },
-        { $pull: { linkedUsers: linkedUsername } }
-      );
-      await db.collection('users').updateOne(
-        { username: linkedUsername },
-        { $pull: { linkedUsers: username } }
-      );
-      
-      res.json({ success: true });
-    } catch (error) {
-      res.status(500).json({ success: false, message: error.message });
-    }
-  });
-
   // 启动服务器
-  const PORT = process.env.PORT || 3000;
+  const PORT = process.env.PORT || 2096;
   app.listen(PORT, () => {
     console.log(`Backend API running on HTTP port ${PORT}`);
   });
