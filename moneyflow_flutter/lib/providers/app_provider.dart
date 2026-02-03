@@ -376,6 +376,39 @@ class AppProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  /// 手动同步数据（从服务器拉取最新数据）
+  Future<void> syncData() async {
+    if (_currentUser == null || _sessionKey == null) return;
+    if (DatabaseService.isMock) return; // 本地模式不需要同步
+
+    try {
+      _dbStatus = 'syncing';
+      notifyListeners();
+
+      final cloudVault = await DatabaseService.getVault(_currentUser!.username);
+
+      if (cloudVault != null) {
+        final decrypted = await EncryptionService.decrypt(
+          {'iv': cloudVault['iv'], 'data': cloudVault['data']},
+          _sessionKey!,
+        );
+        _accounts = (decrypted['accounts'] as List)
+            .map((a) => Account.fromJson(a))
+            .toList();
+        _transactions = (decrypted['transactions'] as List)
+            .map((t) => Transaction.fromJson(t))
+            .toList();
+      }
+
+      _dbStatus = 'connected';
+      notifyListeners();
+    } catch (e) {
+      _dbStatus = 'error';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   // ==================== 备份和恢复功能 ====================
 
   /// 导出数据到文件

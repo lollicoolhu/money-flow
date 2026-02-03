@@ -19,6 +19,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
+  bool _isSyncing = false;
 
   final List<_NavItem> _navItems = const [
     _NavItem(icon: Icons.dashboard, label: '仪表盘'),
@@ -62,6 +63,37 @@ class _HomeScreenState extends State<HomeScreen> {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const AuthScreen()),
         );
+      }
+    }
+  }
+
+  Future<void> _handleSync() async {
+    if (_isSyncing || DatabaseService.isMock) return;
+    
+    setState(() => _isSyncing = true);
+    
+    try {
+      await context.read<AppProvider>().syncData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('同步完成'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('同步失败: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
       }
     }
   }
@@ -395,10 +427,45 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const Spacer(),
+              // 手动同步按钮（仅服务器模式显示）
+              if (!DatabaseService.isMock) ...[
+                Tooltip(
+                  message: '手动同步',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: _isSyncing ? null : _handleSync,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(isDark ? 0.2 : 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: _isSyncing
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                                ),
+                              )
+                            : Icon(
+                                Icons.sync,
+                                size: 18,
+                                color: Colors.blue.shade700,
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
               // 状态指示器 - 简化为图标
               Tooltip(
                 message: provider.dbStatus == 'connected'
-                    ? (DatabaseService.isMock ? '演示模式' : '服务器模式 - 已连接')
+                    ? (DatabaseService.isMock ? '本地模式' : '服务器模式 - 已连接')
                     : provider.dbStatus == 'error'
                         ? '连接错误'
                         : '同步中',
@@ -416,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: Icon(
                     provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock ? Icons.science : Icons.cloud_done)
+                        ? (DatabaseService.isMock ? Icons.smartphone : Icons.cloud_done)
                         : provider.dbStatus == 'error'
                             ? Icons.cloud_off
                             : Icons.cloud_sync,
@@ -482,10 +549,26 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
+        // 手动同步按钮（仅服务器模式显示）
+        if (!DatabaseService.isMock)
+          IconButton(
+            icon: _isSyncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                    ),
+                  )
+                : const Icon(Icons.sync),
+            tooltip: '手动同步',
+            onPressed: _isSyncing ? null : _handleSync,
+          ),
         // 状态指示器图标
         Tooltip(
           message: provider.dbStatus == 'connected'
-              ? (DatabaseService.isMock ? '演示模式' : '服务器模式 - 已连接')
+              ? (DatabaseService.isMock ? '本地模式' : '服务器模式 - 已连接')
               : provider.dbStatus == 'error'
                   ? '连接错误'
                   : '同步中',
@@ -504,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Icon(
               provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock ? Icons.science : Icons.cloud_done)
+                  ? (DatabaseService.isMock ? Icons.smartphone : Icons.cloud_done)
                   : provider.dbStatus == 'error'
                       ? Icons.cloud_off
                       : Icons.cloud_sync,

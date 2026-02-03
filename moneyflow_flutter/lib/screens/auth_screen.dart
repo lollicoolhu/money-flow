@@ -140,11 +140,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(Icons.lock, color: Colors.white, size: 32),
+                    child: const Icon(Icons.account_balance_wallet, color: Colors.white, size: 32),
                   ),
                   const SizedBox(height: 24),
                   const Text(
-                    'MoneyFlow Secure',
+                    'MoneyFlow',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
@@ -153,7 +153,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '您的财务数据已受到全加密保护',
+                    '智能收支管家',
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.white.withOpacity(0.5),
@@ -180,7 +180,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     obscureText: true,
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      labelText: '安全访问密码',
+                      labelText: '密码',
                       labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
                       filled: true,
                       fillColor: Colors.white.withOpacity(0.05),
@@ -232,7 +232,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: _loading
                           ? const CircularProgressIndicator(color: Colors.white)
                           : Text(
-                              _isLogin ? '开启安全同步' : '创建新账户',
+                              _isLogin ? '登录' : '创建新账户',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -242,75 +242,75 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // 演示模式开关
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _useMockMode 
-                          ? Colors.amber.withOpacity(0.1)
-                          : Colors.white.withOpacity(0.03),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _useMockMode
-                            ? Colors.amber.withOpacity(0.3)
-                            : Colors.white.withOpacity(0.1),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          _useMockMode ? Icons.science : Icons.cloud,
-                          color: _useMockMode ? Colors.amber : Colors.white.withOpacity(0.5),
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _useMockMode ? '演示模式' : '服务器模式',
-                                style: TextStyle(
-                                  color: _useMockMode ? Colors.amber : Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              Text(
-                                _useMockMode 
-                                    ? '数据存储在本地，无需服务器'
-                                    : '连接到远程服务器同步数据',
-                                style: TextStyle(
-                                  color: Colors.white.withOpacity(0.5),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Switch(
-                          value: _useMockMode,
-                          onChanged: (value) {
-                            setState(() => _useMockMode = value);
-                          },
-                          activeColor: Colors.amber,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   TextButton(
                     onPressed: () => setState(() {
                       _showSettings = !_showSettings;
                     }),
                     child: Text(
-                      _showSettings ? '隐藏高级设置' : '高级连接设置',
+                      _showSettings ? '隐藏高级设置' : '高级设置',
                       style: TextStyle(color: Colors.white.withOpacity(0.5)),
                     ),
                   ),
                   if (_showSettings) ...[
                     const SizedBox(height: 16),
+                    // 演示模式开关
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: _useMockMode 
+                            ? Colors.amber.withOpacity(0.1)
+                            : Colors.white.withOpacity(0.03),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: _useMockMode
+                              ? Colors.amber.withOpacity(0.3)
+                              : Colors.white.withOpacity(0.1),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _useMockMode ? Icons.smartphone : Icons.cloud,
+                            color: _useMockMode ? Colors.amber : Colors.white.withOpacity(0.5),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _useMockMode ? '本地模式' : '服务器模式',
+                                  style: TextStyle(
+                                    color: _useMockMode ? Colors.amber : Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  _useMockMode 
+                                      ? '数据存储在本地'
+                                      : '连接到远程服务器同步',
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.5),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _useMockMode,
+                            onChanged: (value) {
+                              setState(() => _useMockMode = value);
+                            },
+                            activeColor: Colors.amber,
+                          ),
+                        ],
+                      ),
+                    ),
                     if (!_useMockMode) ...[
+                      const SizedBox(height: 12),
                       TextField(
                         controller: _serverUrlController,
                         style: const TextStyle(color: Colors.white, fontSize: 12),
@@ -327,7 +327,6 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
                     ],
                   ],
                   const SizedBox(height: 16),
