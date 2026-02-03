@@ -41,6 +41,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             t.type == TransactionType.transfer && 
             t.date.isAfter(monthStart))
         .fold<double>(0, (sum, t) => sum + t.amount);
+    
+    // 计算本月净收入
+    final monthNetIncome = monthIncome - monthExpenses;
 
     // 计算近12个月数据
     final monthlyData = _calculateMonthlyData(transactions);
@@ -58,6 +61,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               '¥${totalBalance.toStringAsFixed(2)}',
               Colors.blue,
               Icons.account_balance,
+              context,
+            ),
+            _buildNetIncomeCard(
+              '本月净收入',
+              monthNetIncome,
               context,
             ),
             _buildStatCard(
@@ -81,6 +89,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
+        
+        const SizedBox(height: 24),
+        
+        // 月度余额和净收入趋势
+        _buildMonthlyBalanceTrend(monthlyData, totalBalance),
         
         const SizedBox(height: 24),
         
@@ -622,6 +635,311 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNetIncomeCard(String title, double value, BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMobile = Responsive.isMobile(context);
+    final isTablet = Responsive.isTablet(context);
+    final isPositive = value >= 0;
+    final color = isPositive ? Colors.green : Colors.orange;
+    
+    // 计算卡片宽度
+    double cardWidth;
+    if (isMobile) {
+      cardWidth = MediaQuery.of(context).size.width - 32;
+    } else if (isTablet) {
+      cardWidth = (MediaQuery.of(context).size.width - 48) / 2;
+    } else {
+      cardWidth = (MediaQuery.of(context).size.width - 80) / 4;
+    }
+    
+    return Container(
+      width: cardWidth,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey.shade900 : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: color.withOpacity(0.3),
+          width: 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  isPositive ? Icons.savings : Icons.warning_amber,
+                  color: color,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${isPositive ? '+' : ''}¥${value.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 月度余额和净收入趋势卡片
+  Widget _buildMonthlyBalanceTrend(List<Map<String, dynamic>> monthlyData, double currentBalance) {
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        
+        // 计算每月净收入
+        final monthlyNetIncome = monthlyData.map((data) {
+          return {
+            'month': data['month'],
+            'netIncome': (data['income'] as double) - (data['expense'] as double),
+          };
+        }).toList();
+        
+        return Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.grey.shade900 : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '月度净收入趋势',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '当前余额: ¥${currentBalance.toStringAsFixed(0)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.blue.shade700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                height: 200,
+                child: _buildNetIncomeChart(monthlyNetIncome, isDark),
+              ),
+              const SizedBox(height: 16),
+              // 月度净收入列表
+              _buildMonthlyNetIncomeList(monthlyNetIncome, isDark),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildNetIncomeChart(List<Map<String, dynamic>> data, bool isDark) {
+    if (data.isEmpty) return const Center(child: Text('暂无数据'));
+    
+    final maxY = data.map((d) => (d['netIncome'] as double).abs()).reduce((a, b) => a > b ? a : b);
+    final chartMaxY = maxY * 1.3;
+    
+    return BarChart(
+      BarChartData(
+        alignment: BarChartAlignment.spaceAround,
+        maxY: chartMaxY,
+        minY: -chartMaxY,
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            tooltipBgColor: isDark ? Colors.grey.shade800 : Colors.white,
+            getTooltipItem: (group, groupIndex, rod, rodIndex) {
+              final month = data[groupIndex]['month'];
+              final value = data[groupIndex]['netIncome'] as double;
+              return BarTooltipItem(
+                '$month\n${value >= 0 ? '+' : ''}¥${value.toStringAsFixed(0)}',
+                TextStyle(
+                  color: value >= 0 ? Colors.green : Colors.red,
+                  fontWeight: FontWeight.bold,
+                ),
+              );
+            },
+          ),
+        ),
+        titlesData: FlTitlesData(
+          show: true,
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              getTitlesWidget: (value, meta) {
+                if (value.toInt() >= 0 && value.toInt() < data.length) {
+                  final month = data[value.toInt()]['month'].toString().substring(5);
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      month,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      ),
+                    ),
+                  );
+                }
+                return const Text('');
+              },
+            ),
+          ),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 45,
+              getTitlesWidget: (value, meta) {
+                return Text(
+                  '${(value / 1000).toStringAsFixed(0)}k',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                );
+              },
+            ),
+          ),
+          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        ),
+        gridData: FlGridData(
+          show: true,
+          drawVerticalLine: false,
+          getDrawingHorizontalLine: (value) => FlLine(
+            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+            strokeWidth: 1,
+          ),
+        ),
+        borderData: FlBorderData(show: false),
+        barGroups: data.asMap().entries.map((entry) {
+          final netIncome = entry.value['netIncome'] as double;
+          return BarChartGroupData(
+            x: entry.key,
+            barRods: [
+              BarChartRodData(
+                toY: netIncome,
+                color: netIncome >= 0 ? Colors.green : Colors.red,
+                width: 12,
+                borderRadius: netIncome >= 0
+                    ? const BorderRadius.vertical(top: Radius.circular(4))
+                    : const BorderRadius.vertical(bottom: Radius.circular(4)),
+              ),
+            ],
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildMonthlyNetIncomeList(List<Map<String, dynamic>> data, bool isDark) {
+    // 只显示最近6个月
+    final recentData = data.length > 6 ? data.sublist(data.length - 6) : data;
+    
+    return Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      children: recentData.reversed.map((item) {
+        final netIncome = item['netIncome'] as double;
+        final isPositive = netIncome >= 0;
+        
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: isPositive 
+                ? Colors.green.withOpacity(0.1) 
+                : Colors.red.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isPositive 
+                  ? Colors.green.withOpacity(0.3) 
+                  : Colors.red.withOpacity(0.3),
+            ),
+          ),
+          child: Column(
+            children: [
+              Text(
+                item['month'].toString().substring(5) + '月',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${isPositive ? '+' : ''}¥${netIncome.toStringAsFixed(0)}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isPositive ? Colors.green : Colors.red,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 

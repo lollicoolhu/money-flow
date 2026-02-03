@@ -19,6 +19,47 @@ class TransactionsScreen extends StatefulWidget {
 
 class _TransactionsScreenState extends State<TransactionsScreen> {
   String _filterType = 'all';
+  // 记录展开的月份，默认展开当前月份
+  late Set<String> _expandedMonths;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    final currentMonthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    _expandedMonths = {currentMonthKey};
+  }
+
+  // 按月份分组交易
+  Map<String, List<dynamic>> _groupTransactionsByMonth(List transactions) {
+    final grouped = <String, List<dynamic>>{};
+    for (var tx in transactions) {
+      final key = '${tx.date.year}-${tx.date.month.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => []);
+      grouped[key]!.add(tx);
+    }
+    // 按月份倒序排列
+    final sortedKeys = grouped.keys.toList()..sort((a, b) => b.compareTo(a));
+    return Map.fromEntries(sortedKeys.map((k) => MapEntry(k, grouped[k]!)));
+  }
+
+  // 计算月份统计
+  Map<String, double> _calculateMonthStats(List<dynamic> transactions) {
+    double income = 0;
+    double expense = 0;
+    for (var tx in transactions) {
+      if (tx.type == TransactionType.income) {
+        income += tx.amount;
+      } else if (tx.type == TransactionType.expense) {
+        expense += tx.amount;
+      }
+    }
+    return {
+      'income': income,
+      'expense': expense,
+      'net': income - expense,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +77,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           }).toList();
 
     final isDesktop = Responsive.isDesktop(context);
+    final groupedTransactions = _groupTransactionsByMonth(transactions);
 
     return Scaffold(
       body: Column(
@@ -54,6 +96,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       ButtonSegment(value: 'transfer', label: Text('转账')),
                     ],
                     selected: {_filterType},
+                    showSelectedIcon: false,
                     onSelectionChanged: (Set<String> newSelection) {
                       setState(() => _filterType = newSelection.first);
                     },
@@ -85,8 +128,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                   )
                 : isDesktop
-                    ? _buildDesktopTable(transactions, accounts)
-                    : _buildMobileList(transactions, accounts, provider),
+                    ? _buildDesktopGroupedView(groupedTransactions, accounts)
+                    : _buildMobileGroupedList(groupedTransactions, accounts, provider),
           ),
         ],
       ),
@@ -99,6 +142,495 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
+  // 桌面端按月份分组视图
+  Widget _buildDesktopGroupedView(Map<String, List<dynamic>> groupedTransactions, List accounts) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showStats = _filterType == 'all';
+    
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: groupedTransactions.length,
+      itemBuilder: (context, index) {
+        final monthKey = groupedTransactions.keys.elementAt(index);
+        final monthTransactions = groupedTransactions[monthKey]!;
+        final isExpanded = _expandedMonths.contains(monthKey);
+        final stats = _calculateMonthStats(monthTransactions);
+        
+        // 解析月份
+        final year = int.parse(monthKey.split('-')[0]);
+        final month = int.parse(monthKey.split('-')[1]);
+        final monthDate = DateTime(year, month);
+        
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 月份标题栏 - 简化为 header 样式
+            InkWell(
+              onTap: () {
+                setState(() {
+                  if (isExpanded) {
+                    _expandedMonths.remove(monthKey);
+                  } else {
+                    _expandedMonths.add(monthKey);
+                  }
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      DateFormat('yyyy年MM月').format(monthDate),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      '${monthTransactions.length}笔交易',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+                      ),
+                    ),
+                    if (showStats) ...[
+                      const Spacer(),
+                      Text(
+                        '收入 ',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                      Text(
+                        '¥${stats['income']!.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Text(
+                        '支出 ',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                      Text(
+                        '¥${stats['expense']!.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Text(
+                        '净收入 ',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                      Text(
+                        '${stats['net']! >= 0 ? '+' : ''}¥${stats['net']!.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: stats['net']! >= 0 
+                              ? (isDark ? Colors.blue.shade300 : Colors.blue.shade700)
+                              : (isDark ? Colors.orange.shade300 : Colors.orange.shade700),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            // 展开的交易列表
+            if (isExpanded)
+              _buildDesktopTable(monthTransactions, accounts),
+            // 分隔线
+            if (index < groupedTransactions.length - 1)
+              Divider(
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                height: 1,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  // 移动端按月份分组列表
+  Widget _buildMobileGroupedList(Map<String, List<dynamic>> groupedTransactions, List accounts, provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showStats = _filterType == 'all';
+    
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: groupedTransactions.length,
+      itemBuilder: (context, index) {
+        final monthKey = groupedTransactions.keys.elementAt(index);
+        final monthTransactions = groupedTransactions[monthKey]!;
+        final isExpanded = _expandedMonths.contains(monthKey);
+        final stats = _calculateMonthStats(monthTransactions);
+        
+        // 解析月份
+        final year = int.parse(monthKey.split('-')[0]);
+        final month = int.parse(monthKey.split('-')[1]);
+        final monthDate = DateTime(year, month);
+        
+        // 计算余额快照
+        final transactionsWithSnapshots = _calculateBalanceSnapshots(monthTransactions, accounts);
+        
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 月份标题栏 - 简化为 header 样式
+            InkWell(
+              onTap: () {
+                setState(() {
+                  if (isExpanded) {
+                    _expandedMonths.remove(monthKey);
+                  } else {
+                    _expandedMonths.add(monthKey);
+                  }
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      DateFormat('yyyy年MM月').format(monthDate),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${monthTransactions.length}笔',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+                      ),
+                    ),
+                    if (showStats) ...[
+                      const Spacer(),
+                      Text(
+                        '收入 ¥${stats['income']!.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '支出 ¥${stats['expense']!.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            // 展开的交易列表
+            if (isExpanded)
+              ...transactionsWithSnapshots.map((txData) {
+                final tx = txData['transaction'];
+                final snapshot = txData['snapshot'];
+                
+                final account = accounts.cast<dynamic>().firstWhere(
+                  (a) => a.id == tx.accountId,
+                  orElse: () => null,
+                );
+                
+                if (account == null) return const SizedBox.shrink();
+                
+                final toAccount = tx.toAccountId != null 
+                    ? accounts.cast<dynamic>().firstWhere(
+                        (a) => a.id == tx.toAccountId,
+                        orElse: () => null,
+                      )
+                    : null;
+                
+                return _buildMobileTransactionCard(tx, account, toAccount, snapshot, provider);
+              }),
+            // 分隔线
+            if (index < groupedTransactions.length - 1)
+              Divider(
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                height: 1,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildMobileTransactionCard(dynamic tx, dynamic account, dynamic toAccount, Map<String, dynamic> snapshot, provider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
+      elevation: isDark ? 0 : 1,
+      color: isDark ? Colors.grey.shade900 : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: InkWell(
+        onTap: () => _showTransactionDetail(context, tx, account, toAccount, snapshot, provider),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 顶部：账户信息
+              if (tx.type == TransactionType.transfer && toAccount != null)
+                Row(
+                  children: [
+                    // 转出账户
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: _parseColor(account.color),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  account.name,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? Colors.white : Colors.black87,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${snapshot['beforeFrom'].toStringAsFixed(2)} → ${snapshot['afterFrom'].toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // 箭头
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Icon(
+                        Icons.arrow_forward,
+                        size: 18,
+                        color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
+                      ),
+                    ),
+                    // 转入账户
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  toAccount.name,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? Colors.white : Colors.black87,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.right,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: _parseColor(toAccount.color),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          if (snapshot['beforeTo'] != null && snapshot['afterTo'] != null)
+                            Text(
+                              '${snapshot['beforeTo'].toStringAsFixed(2)} → ${snapshot['afterTo'].toStringAsFixed(2)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark ? Colors.blue.shade300 : Colors.blue.shade600,
+                                fontFamily: 'monospace',
+                              ),
+                              textAlign: TextAlign.right,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else
+                // 非转账时只显示一个账户
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: _parseColor(account.color),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            account.name,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${snapshot['beforeFrom'].toStringAsFixed(2)} → ${snapshot['afterFrom'].toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              
+              const SizedBox(height: 12),
+              
+              // 中间：分类标签和备注
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: tx.type == TransactionType.income
+                          ? (isDark ? Colors.green.shade900.withOpacity(0.5) : Colors.green.shade50)
+                          : tx.type == TransactionType.expense
+                              ? (isDark ? Colors.red.shade900.withOpacity(0.5) : Colors.red.shade50)
+                              : (isDark ? Colors.blue.shade900.withOpacity(0.5) : Colors.blue.shade50),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      tx.category,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: tx.type == TransactionType.income
+                            ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
+                            : tx.type == TransactionType.expense
+                                ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
+                                : (isDark ? Colors.blue.shade300 : Colors.blue.shade700),
+                      ),
+                    ),
+                  ),
+                  if (tx.note.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        tx.note,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              
+              const SizedBox(height: 12),
+              
+              // 底部：日期和金额对齐
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  // 日期
+                  Text(
+                    DateFormat('MM-dd').format(tx.date),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+                    ),
+                  ),
+                  // 金额
+                  Text(
+                    '${tx.type == TransactionType.income ? '+' : tx.type == TransactionType.expense ? '-' : ''}¥${tx.amount.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: tx.type == TransactionType.income
+                          ? (isDark ? Colors.green.shade400 : Colors.green)
+                          : tx.type == TransactionType.expense
+                              ? (isDark ? Colors.red.shade400 : Colors.red)
+                              : (isDark ? Colors.blue.shade400 : Colors.blue),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDesktopTable(List transactions, List accounts) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
@@ -106,10 +638,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final transactionsWithSnapshots = _calculateBalanceSnapshots(transactions, accounts);
     
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SizedBox(
+        width: double.infinity,
         child: DataTable(
           headingRowColor: WidgetStateProperty.all(
             isDark ? Colors.grey.shade800.withOpacity(0.3) : Colors.grey.shade100,
@@ -379,282 +910,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  Widget _buildMobileList(List transactions, List accounts, provider) {
-    // 计算每笔交易的余额快照
-    final transactionsWithSnapshots = _calculateBalanceSnapshots(transactions, accounts);
-    
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: transactionsWithSnapshots.length,
-      itemBuilder: (context, index) {
-        final txData = transactionsWithSnapshots[index];
-        final tx = txData['transaction'];
-        final snapshot = txData['snapshot'];
-        
-        // 安全地查找账户，如果找不到则跳过该交易
-        final account = accounts.cast<dynamic>().firstWhere(
-          (a) => a.id == tx.accountId,
-          orElse: () => null,
-        );
-        
-        // 如果账户不存在，跳过该交易
-        if (account == null) {
-          return const SizedBox.shrink();
-        }
-        
-        final toAccount = tx.toAccountId != null 
-            ? accounts.cast<dynamic>().firstWhere(
-                (a) => a.id == tx.toAccountId,
-                orElse: () => null,
-              )
-            : null;
-        
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: InkWell(
-            onTap: () => _showTransactionDetail(context, tx, account, toAccount, snapshot, provider),
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 顶部：账户信息
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 转账时横向显示两个账户
-                      if (tx.type == TransactionType.transfer && toAccount != null)
-                        Row(
-                          children: [
-                            // 转出账户
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: BoxDecoration(
-                                          color: _parseColor(account.color),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          account.name,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${snapshot['beforeFrom'].toStringAsFixed(2)} → ${snapshot['afterFrom'].toStringAsFixed(2)}',
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      color: Colors.grey.shade500,
-                                      fontFamily: 'monospace',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // 箭头
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              child: Icon(
-                                Icons.arrow_forward,
-                                size: 16,
-                                color: Colors.grey.shade400,
-                              ),
-                            ),
-                            // 转入账户
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          toAccount.name,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.right,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        decoration: BoxDecoration(
-                                          color: _parseColor(toAccount.color),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  if (snapshot['beforeTo'] != null && snapshot['afterTo'] != null)
-                                    Text(
-                                      '${snapshot['beforeTo'].toStringAsFixed(2)} → ${snapshot['afterTo'].toStringAsFixed(2)}',
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        color: Colors.blue.shade400,
-                                        fontFamily: 'monospace',
-                                      ),
-                                      textAlign: TextAlign.right,
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      else
-                        // 非转账时只显示一个账户
-                        Row(
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: _parseColor(account.color),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    account.name,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${snapshot['beforeFrom'].toStringAsFixed(2)} → ${snapshot['afterFrom'].toStringAsFixed(2)}',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Colors.grey.shade500,
-                                      fontFamily: 'monospace',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  
-                  // 中间：分类标签和备注
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: tx.type == TransactionType.income
-                              ? Colors.green.shade50
-                              : tx.type == TransactionType.expense
-                                  ? Colors.red.shade50
-                                  : Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: tx.type == TransactionType.income
-                                ? Colors.green.shade200
-                                : tx.type == TransactionType.expense
-                                    ? Colors.red.shade200
-                                    : Colors.blue.shade200,
-                          ),
-                        ),
-                        child: Text(
-                          tx.category,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: tx.type == TransactionType.income
-                                ? Colors.green.shade700
-                                : tx.type == TransactionType.expense
-                                    ? Colors.red.shade700
-                                    : Colors.blue.shade700,
-                          ),
-                        ),
-                      ),
-                      if (tx.note.isNotEmpty) ...[
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            tx.note,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  
-                  // 底部：日期和金额对齐
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      // 日期
-                      Text(
-                        DateFormat('yyyy-MM-dd').format(tx.date),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey.shade400,
-                        ),
-                      ),
-                      // 金额
-                      Text(
-                        '${tx.type == TransactionType.income ? '+' : tx.type == TransactionType.expense ? '-' : ''}¥${tx.amount.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: tx.type == TransactionType.income
-                              ? Colors.green
-                              : tx.type == TransactionType.expense
-                                  ? Colors.red
-                                  : Colors.blue,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   List<Map<String, dynamic>> _calculateBalanceSnapshots(List transactions, List accounts) {
     // 创建账户余额映射
     final accountBalances = <String, double>{};
@@ -796,6 +1051,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ButtonSegment(value: TransactionType.transfer, label: Text('转账')),
                   ],
                   selected: {selectedType},
+                  showSelectedIcon: false,
                   onSelectionChanged: (Set<TransactionType> newSelection) {
                     setState(() {
                       selectedType = newSelection.first;
@@ -1066,10 +1322,11 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
         padding: const EdgeInsets.all(16),
         children: [
           // 类型图标和金额
-          Center(
-            child: Column(
-              children: [
-                Container(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
@@ -1094,8 +1351,10 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                     size: 40,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
+              ),
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
                   '${currentTx.type == TransactionType.income ? '+' : currentTx.type == TransactionType.expense ? '-' : ''}¥${currentTx.amount.toStringAsFixed(2)}',
                   style: TextStyle(
                     fontSize: 36,
@@ -1107,8 +1366,10 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                             : Colors.blue,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Container(
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: currentTx.type == TransactionType.income
@@ -1138,8 +1399,8 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           const SizedBox(height: 32),
           
