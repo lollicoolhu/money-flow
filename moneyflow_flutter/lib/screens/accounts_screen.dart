@@ -114,27 +114,31 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      // 根据可用宽度计算列数
+                      // 根据可用宽度动态计算列数
                       final availableWidth = constraints.maxWidth - 32; // 减去 padding
-                      int crossAxisCount;
-                      if (availableWidth < 500) {
-                        crossAxisCount = 1;
-                      } else if (availableWidth < 800) {
-                        crossAxisCount = 2;
-                      } else if (availableWidth < 1200) {
-                        crossAxisCount = 3;
-                      } else {
-                        crossAxisCount = 4;
-                      }
+                      const minCardWidth = 280.0; // 最小卡片宽度
+                      const maxCardWidth = 400.0; // 最大卡片宽度
+                      const spacing = 16.0;
                       
-                      final cardWidth = (availableWidth - (crossAxisCount - 1) * 16) / crossAxisCount;
+                      // 计算能放下多少列（至少1列）
+                      int crossAxisCount = ((availableWidth + spacing) / (minCardWidth + spacing)).floor();
+                      crossAxisCount = crossAxisCount.clamp(1, 6); // 限制1-6列
+                      
+                      // 计算实际卡片宽度
+                      double cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
+                      
+                      // 如果卡片太宽，增加列数
+                      while (cardWidth > maxCardWidth && crossAxisCount < 6) {
+                        crossAxisCount++;
+                        cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
+                      }
                       
                       return ListView(
                         padding: const EdgeInsets.all(16),
                         children: [
                           Wrap(
-                            spacing: 16,
-                            runSpacing: 16,
+                            spacing: spacing,
+                            runSpacing: spacing,
                             alignment: WrapAlignment.center,
                             children: accounts.map((account) => 
                               _buildAccountCard(context, account, transactions, provider, cardWidth)
