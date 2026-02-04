@@ -133,31 +133,44 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
                       }
                       
-                      // 计算需要多少个占位元素来填充最后一行
-                      final itemCount = accounts.length;
-                      final remainder = itemCount % crossAxisCount;
-                      final placeholderCount = remainder == 0 ? 0 : crossAxisCount - remainder;
+                      // 按行分组
+                      final rows = <List<Account>>[];
+                      for (var i = 0; i < accounts.length; i += crossAxisCount) {
+                        final end = (i + crossAxisCount > accounts.length) ? accounts.length : i + crossAxisCount;
+                        rows.add(accounts.sublist(i, end));
+                      }
+                      
+                      // 计算整个网格的宽度用于居中
+                      final gridWidth = crossAxisCount * cardWidth + (crossAxisCount - 1) * spacing;
                       
                       return ListView(
                         padding: const EdgeInsets.all(16),
                         children: [
-                          Wrap(
-                            spacing: spacing,
-                            runSpacing: spacing,
-                            alignment: WrapAlignment.center,
-                            children: [
-                              ...accounts.map((account) => 
-                                _buildAccountCard(context, account, transactions, provider, cardWidth)
+                          Center(
+                            child: SizedBox(
+                              width: gridWidth,
+                              child: Column(
+                                children: rows.asMap().entries.map((entry) {
+                                  final rowIndex = entry.key;
+                                  final rowAccounts = entry.value;
+                                  
+                                  return Padding(
+                                    padding: EdgeInsets.only(bottom: rowIndex < rows.length - 1 ? spacing : 0),
+                                    child: Row(
+                                      children: rowAccounts.asMap().entries.map((accountEntry) {
+                                        final colIndex = accountEntry.key;
+                                        final account = accountEntry.value;
+                                        
+                                        return Padding(
+                                          padding: EdgeInsets.only(right: colIndex < crossAxisCount - 1 ? spacing : 0),
+                                          child: _buildAccountCard(context, account, transactions, provider, cardWidth),
+                                        );
+                                      }).toList(),
+                                    ),
+                                  );
+                                }).toList(),
                               ),
-                              // 添加透明占位元素（需要有高度才能占位）
-                              ...List.generate(placeholderCount, (_) => Opacity(
-                                opacity: 0,
-                                child: SizedBox(
-                                  width: cardWidth,
-                                  height: 1, // 最小高度让它参与布局
-                                ),
-                              )),
-                            ],
+                            ),
                           ),
                         ],
                       );
