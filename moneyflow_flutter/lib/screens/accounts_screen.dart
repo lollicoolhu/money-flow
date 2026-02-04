@@ -139,7 +139,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           Wrap(
                             spacing: spacing,
                             runSpacing: spacing,
-                            alignment: WrapAlignment.center,
+                            alignment: WrapAlignment.start,
                             children: accounts.map((account) => 
                               _buildAccountCard(context, account, transactions, provider, cardWidth)
                             ).toList(),
