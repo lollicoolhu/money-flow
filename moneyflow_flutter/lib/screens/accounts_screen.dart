@@ -116,8 +116,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     builder: (context, constraints) {
                       // 根据可用宽度动态计算列数
                       final availableWidth = constraints.maxWidth - 32; // 减去 padding
-                      const minCardWidth = 280.0; // 最小卡片宽度
-                      const maxCardWidth = 400.0; // 最大卡片宽度
+                      const minCardWidth = 240.0; // 最小卡片宽度
+                      const maxCardWidth = 380.0; // 最大卡片宽度
                       const spacing = 16.0;
                       
                       // 计算能放下多少列（至少1列）
