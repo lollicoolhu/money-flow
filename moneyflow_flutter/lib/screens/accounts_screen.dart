@@ -114,8 +114,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      // 根据可用宽度动态计算列数
-                      final availableWidth = constraints.maxWidth - 32; // 减去 padding
+                      // 可用宽度就是 constraints.maxWidth，padding 在 ListView 里处理
+                      final availableWidth = constraints.maxWidth - 32; // 减去 ListView 的 padding
                       const minCardWidth = 280.0; // 最小卡片宽度
                       const maxCardWidth = 400.0; // 最大卡片宽度
                       const spacing = 16.0;
@@ -124,7 +124,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       int crossAxisCount = ((availableWidth + spacing) / (minCardWidth + spacing)).floor();
                       crossAxisCount = crossAxisCount.clamp(1, 6); // 限制1-6列
                       
-                      // 计算实际卡片宽度
+                      // 计算实际卡片宽度，确保不超出
                       double cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
                       
                       // 如果卡片太宽，增加列数
@@ -133,6 +133,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
                       }
                       
+                      // 确保卡片宽度不会导致溢出
+                      cardWidth = cardWidth.clamp(0, availableWidth);
+                      
                       // 按行分组
                       final rows = <List<Account>>[];
                       for (var i = 0; i < accounts.length; i += crossAxisCount) {
@@ -140,8 +143,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         rows.add(accounts.sublist(i, end));
                       }
                       
-                      // 计算整个网格的宽度用于居中
-                      final gridWidth = crossAxisCount * cardWidth + (crossAxisCount - 1) * spacing;
+                      // 计算整个网格的宽度用于居中，确保不超过可用宽度
+                      final gridWidth = (crossAxisCount * cardWidth + (crossAxisCount - 1) * spacing).clamp(0.0, availableWidth);
                       
                       return ListView(
                         padding: const EdgeInsets.all(16),
@@ -162,7 +165,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                         final account = accountEntry.value;
                                         
                                         return Padding(
-                                          padding: EdgeInsets.only(right: colIndex < crossAxisCount - 1 ? spacing : 0),
+                                          padding: EdgeInsets.only(right: colIndex < rowAccounts.length - 1 ? spacing : 0),
                                           child: _buildAccountCard(context, account, transactions, provider, cardWidth),
                                         );
                                       }).toList(),
