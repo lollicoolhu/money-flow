@@ -112,17 +112,36 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       ],
                     ),
                   )
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 16,
-                        children: accounts.map((account) => 
-                          _buildAccountCard(context, account, transactions, provider)
-                        ).toList(),
-                      ),
-                    ],
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      // 根据可用宽度计算列数
+                      final availableWidth = constraints.maxWidth - 32; // 减去 padding
+                      int crossAxisCount;
+                      if (availableWidth < 500) {
+                        crossAxisCount = 1;
+                      } else if (availableWidth < 800) {
+                        crossAxisCount = 2;
+                      } else if (availableWidth < 1200) {
+                        crossAxisCount = 3;
+                      } else {
+                        crossAxisCount = 4;
+                      }
+                      
+                      final cardWidth = (availableWidth - (crossAxisCount - 1) * 16) / crossAxisCount;
+                      
+                      return ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 16,
+                            children: accounts.map((account) => 
+                              _buildAccountCard(context, account, transactions, provider, cardWidth)
+                            ).toList(),
+                          ),
+                        ],
+                      );
+                    },
                   ),
           ),
         ],
@@ -130,20 +149,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Widget _buildAccountCard(BuildContext context, Account account, List transactions, AppProvider provider) {
+  Widget _buildAccountCard(BuildContext context, Account account, List transactions, AppProvider provider, double cardWidth) {
     final isMobile = Responsive.isMobile(context);
-    final isTablet = Responsive.isTablet(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
-    // 计算卡片宽度
-    double cardWidth;
-    if (isMobile) {
-      cardWidth = MediaQuery.of(context).size.width - 32; // 全宽
-    } else if (isTablet) {
-      cardWidth = (MediaQuery.of(context).size.width - 48) / 2; // 2列
-    } else {
-      cardWidth = (MediaQuery.of(context).size.width - 80) / 3; // 3列
-    }
     
     // 计算坏账和同步收益
     final badDebt = transactions
