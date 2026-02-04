@@ -149,10 +149,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
                               ...accounts.map((account) => 
                                 _buildAccountCard(context, account, transactions, provider, cardWidth)
                               ),
-                              // 添加不可见占位元素
-                              ...List.generate(placeholderCount, (_) => SizedBox(
-                                width: cardWidth,
-                                height: 0,
+                              // 添加透明占位元素（需要有高度才能占位）
+                              ...List.generate(placeholderCount, (_) => Opacity(
+                                opacity: 0,
+                                child: SizedBox(
+                                  width: cardWidth,
+                                  height: 1, // 最小高度让它参与布局
+                                ),
                               )),
                             ],
                           ),
