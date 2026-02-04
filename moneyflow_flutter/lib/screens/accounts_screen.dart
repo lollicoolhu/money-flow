@@ -114,36 +114,28 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      // 可用宽度
-                      final availableWidth = constraints.maxWidth - 32; // 减去 ListView 的 padding
-                      const minCardWidth = 280.0; // 最小卡片宽度
-                      const maxCardWidth = 400.0; // 最大卡片宽度
+                      // 可用宽度，预留更多边距确保不溢出
+                      final availableWidth = constraints.maxWidth - 48; // 左右各24px边距
+                      const minCardWidth = 260.0; // 最小卡片宽度
+                      const maxCardWidth = 380.0; // 最大卡片宽度
                       const spacing = 16.0;
                       
-                      // 计算能放下多少列（至少1列）
-                      int crossAxisCount = ((availableWidth + spacing) / (minCardWidth + spacing)).floor();
-                      crossAxisCount = crossAxisCount.clamp(1, 6); // 限制1-6列
-                      
-                      // 计算实际需要的总宽度，验证是否真的能放下
-                      double totalNeeded = crossAxisCount * minCardWidth + (crossAxisCount - 1) * spacing;
-                      while (totalNeeded > availableWidth && crossAxisCount > 1) {
-                        crossAxisCount--;
-                        totalNeeded = crossAxisCount * minCardWidth + (crossAxisCount - 1) * spacing;
+                      // 计算能放下多少列（保守计算）
+                      int crossAxisCount = 1;
+                      for (int i = 6; i >= 1; i--) {
+                        final neededWidth = i * minCardWidth + (i - 1) * spacing;
+                        if (neededWidth <= availableWidth) {
+                          crossAxisCount = i;
+                          break;
+                        }
                       }
                       
                       // 计算实际卡片宽度
                       double cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
                       
-                      // 如果卡片太宽，增加列数（但要确保能放下）
-                      while (cardWidth > maxCardWidth && crossAxisCount < 6) {
-                        final newCount = crossAxisCount + 1;
-                        final newTotalNeeded = newCount * minCardWidth + (newCount - 1) * spacing;
-                        if (newTotalNeeded <= availableWidth) {
-                          crossAxisCount = newCount;
-                          cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
-                        } else {
-                          break;
-                        }
+                      // 限制最大宽度
+                      if (cardWidth > maxCardWidth) {
+                        cardWidth = maxCardWidth;
                       }
                       
                       // 按行分组
@@ -157,7 +149,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       final gridWidth = crossAxisCount * cardWidth + (crossAxisCount - 1) * spacing;
                       
                       return ListView(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                         children: [
                           Center(
                             child: SizedBox(
