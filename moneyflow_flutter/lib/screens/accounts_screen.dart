@@ -112,22 +112,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       ],
                     ),
                   )
-                : LayoutBuilder(
-                    builder: (context, constraints) {
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
-                        child: Center(
-                          child: Wrap(
-                            spacing: 16,
-                            runSpacing: 16,
-                            alignment: WrapAlignment.center,
-                            children: accounts.map((account) => 
-                              _buildAccountCard(context, account, transactions, provider)
-                            ).toList(),
-                          ),
-                        ),
-                      );
-                    },
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 16,
+                      alignment: WrapAlignment.start,
+                      children: accounts.map((account) => 
+                        _buildAccountCard(context, account, transactions, provider)
+                      ).toList(),
+                    ),
                   ),
           ),
         ],
