@@ -114,70 +114,18 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      // 可用宽度，预留更多边距确保不溢出
-                      final availableWidth = constraints.maxWidth - 48; // 左右各24px边距
-                      const minCardWidth = 260.0; // 最小卡片宽度
-                      const maxCardWidth = 380.0; // 最大卡片宽度
-                      const spacing = 16.0;
-                      
-                      // 计算能放下多少列（保守计算）
-                      int crossAxisCount = 1;
-                      for (int i = 6; i >= 1; i--) {
-                        final neededWidth = i * minCardWidth + (i - 1) * spacing;
-                        if (neededWidth <= availableWidth) {
-                          crossAxisCount = i;
-                          break;
-                        }
-                      }
-                      
-                      // 计算实际卡片宽度
-                      double cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
-                      
-                      // 限制最大宽度
-                      if (cardWidth > maxCardWidth) {
-                        cardWidth = maxCardWidth;
-                      }
-                      
-                      // 按行分组
-                      final rows = <List<Account>>[];
-                      for (var i = 0; i < accounts.length; i += crossAxisCount) {
-                        final end = (i + crossAxisCount > accounts.length) ? accounts.length : i + crossAxisCount;
-                        rows.add(accounts.sublist(i, end));
-                      }
-                      
-                      // 计算整个网格的宽度用于居中
-                      final gridWidth = crossAxisCount * cardWidth + (crossAxisCount - 1) * spacing;
-                      
-                      return ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                        children: [
-                          Center(
-                            child: SizedBox(
-                              width: gridWidth,
-                              child: Column(
-                                children: rows.asMap().entries.map((entry) {
-                                  final rowIndex = entry.key;
-                                  final rowAccounts = entry.value;
-                                  
-                                  return Padding(
-                                    padding: EdgeInsets.only(bottom: rowIndex < rows.length - 1 ? spacing : 0),
-                                    child: Row(
-                                      children: rowAccounts.asMap().entries.map((accountEntry) {
-                                        final colIndex = accountEntry.key;
-                                        final account = accountEntry.value;
-                                        
-                                        return Padding(
-                                          padding: EdgeInsets.only(right: colIndex < rowAccounts.length - 1 ? spacing : 0),
-                                          child: _buildAccountCard(context, account, transactions, provider, cardWidth),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                            ),
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
+                          child: Wrap(
+                            spacing: 16,
+                            runSpacing: 16,
+                            alignment: WrapAlignment.center,
+                            children: accounts.map((account) => 
+                              _buildAccountCard(context, account, transactions, provider)
+                            ).toList(),
                           ),
-                        ],
+                        ),
                       );
                     },
                   ),
@@ -187,9 +135,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Widget _buildAccountCard(BuildContext context, Account account, List transactions, AppProvider provider, double cardWidth) {
+  Widget _buildAccountCard(BuildContext context, Account account, List transactions, AppProvider provider) {
     final isMobile = Responsive.isMobile(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    // 固定卡片宽度
+    const double cardWidth = 300.0;
     
     // 计算坏账和同步收益
     final badDebt = transactions
