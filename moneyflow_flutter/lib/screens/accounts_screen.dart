@@ -116,8 +116,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     builder: (context, constraints) {
                       // 根据可用宽度动态计算列数
                       final availableWidth = constraints.maxWidth - 32; // 减去 padding
-                      const minCardWidth = 240.0; // 最小卡片宽度
-                      const maxCardWidth = 380.0; // 最大卡片宽度
+                      const minCardWidth = 280.0; // 最小卡片宽度
+                      const maxCardWidth = 400.0; // 最大卡片宽度
                       const spacing = 16.0;
                       
                       // 计算能放下多少列（至少1列）
@@ -133,16 +133,28 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         cardWidth = (availableWidth - (crossAxisCount - 1) * spacing) / crossAxisCount;
                       }
                       
+                      // 计算需要多少个占位元素来填充最后一行
+                      final itemCount = accounts.length;
+                      final remainder = itemCount % crossAxisCount;
+                      final placeholderCount = remainder == 0 ? 0 : crossAxisCount - remainder;
+                      
                       return ListView(
                         padding: const EdgeInsets.all(16),
                         children: [
                           Wrap(
                             spacing: spacing,
                             runSpacing: spacing,
-                            alignment: WrapAlignment.start,
-                            children: accounts.map((account) => 
-                              _buildAccountCard(context, account, transactions, provider, cardWidth)
-                            ).toList(),
+                            alignment: WrapAlignment.center,
+                            children: [
+                              ...accounts.map((account) => 
+                                _buildAccountCard(context, account, transactions, provider, cardWidth)
+                              ),
+                              // 添加不可见占位元素
+                              ...List.generate(placeholderCount, (_) => SizedBox(
+                                width: cardWidth,
+                                height: 0,
+                              )),
+                            ],
                           ),
                         ],
                       );
