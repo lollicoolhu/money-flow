@@ -40,12 +40,10 @@ cd moneyflow_flutter/build/windows/x64/runner/Release && tar -a -c -f ../../../.
 ```bash
 curl -X POST \
   -F "file=@moneyflow_flutter/moneyflow-windows-release.zip" \
-  -F "channel_key=2b46640d6ffcf86291ae06712b839981" \
+  -F "channel_key=a93ba672951b0f9ed486ddac1b489967" \
   -F "token=15196d6f267d57cc63e550c2a317065d" \
   "http://155.94.144.13/api/apps/upload"
 ```
-
-> 注意：Windows 版本使用与 Android 相同的渠道 key，Zealot 会自动识别平台
 
 ## Zealot 平台信息
 
@@ -58,7 +56,7 @@ curl -X POST \
 
 | 参数 | 值 | 说明 |
 |------|-----|------|
-| channel_key | 2b46640d6ffcf86291ae06712b839981 | MoneyFlow 渠道（Android/Windows 共用） |
+| channel_key | a93ba672951b0f9ed486ddac1b489967 | MoneyFlow Windows 渠道 |
 | token | 15196d6f267d57cc63e550c2a317065d | API 认证 token |
 
 ## Windows 应用包含文件
