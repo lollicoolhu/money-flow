@@ -139,7 +139,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   child: _buildStatCard(
                     '数据范围',
                     dateRange['earliest'] != null 
-                        ? '${DateFormat('MM/dd').format(dateRange['earliest']!)} - ${DateFormat('MM/dd').format(dateRange['latest']!)}'
+                        ? '${DateFormat('yyyy/MM').format(dateRange['earliest']!)} - ${DateFormat('yyyy/MM').format(dateRange['latest']!)}'
                         : '无数据',
                     Icons.date_range,
                     Colors.purple,

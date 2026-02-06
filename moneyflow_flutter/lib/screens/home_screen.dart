@@ -7,7 +7,7 @@ import 'dashboard_screen.dart';
 import 'accounts_screen.dart';
 import 'transactions_screen.dart';
 import 'system_ledger_screen.dart';
-import 'backup_screen.dart';
+import 'more_screen.dart';
 import 'auth_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _NavItem(icon: Icons.account_balance_wallet, label: '账户'),
     _NavItem(icon: Icons.receipt_long, label: '交易'),
     _NavItem(icon: Icons.book, label: '系统账本'),
-    _NavItem(icon: Icons.backup, label: '备份恢复'),
+    _NavItem(icon: Icons.more_horiz, label: '更多'),
   ];
 
   final List<Widget> _screens = const [
@@ -34,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
     AccountsScreen(),
     TransactionsScreen(),
     SystemLedgerScreen(),
-    BackupScreen(),
+    MoreScreen(),
   ];
 
   void _handleLogout() async {

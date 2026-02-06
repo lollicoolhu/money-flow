@@ -133,8 +133,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final isMobile = Responsive.isMobile(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     
-    // 固定卡片宽度
-    const double cardWidth = 300.0;
+    // 移动端占满宽度，大屏固定宽度
+    final double? cardWidth = isMobile ? null : 300.0;
     
     // 计算坏账和同步收益
     final badDebt = transactions
@@ -147,221 +147,222 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final isPending = account.recordedBalance != null;
     final diff = isPending ? (account.recordedBalance! - account.balance) : 0.0;
     
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      color: isPending 
-          ? (isDark ? Colors.amber.shade900.withOpacity(0.2) : Colors.amber.shade50)
-          : null,
-      child: InkWell(
-        onTap: () => _showAccountDetailDialog(context, account, badDebt, syncGain, provider),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          width: cardWidth,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border(
-              left: BorderSide(
-                color: _parseColor(account.color),
-                width: 4,
+    return SizedBox(
+      width: cardWidth,
+      child: Card(
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        color: isPending 
+            ? (isDark ? Colors.amber.shade900.withOpacity(0.2) : Colors.amber.shade50)
+            : null,
+        child: InkWell(
+          onTap: () => _showAccountDetailDialog(context, account, badDebt, syncGain, provider),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border(
+                left: BorderSide(
+                  color: _parseColor(account.color),
+                  width: 4,
+                ),
               ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 标题行
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          account.type,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey.shade400,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                account.name,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark ? Colors.white : Colors.black,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 标题行
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            account.type,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey.shade400,
+                              fontWeight: FontWeight.bold,
                             ),
-                            if (isPending) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: Colors.amber,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  // 桌面端显示操作按钮
-                  if (!isMobile) ...[
-                    const SizedBox(width: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.calculate, size: 16),
-                          onPressed: () {
-                            setState(() {
-                              _recordingAccount = account;
-                              _recordValue = account.recordedBalance ?? account.balance;
-                            });
-                          },
-                          tooltip: '校对实际余额',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          iconSize: 16,
-                          color: Colors.blue,
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(Icons.edit, size: 16),
-                          onPressed: () => _showAccountDialog(context, account: account),
-                          tooltip: '编辑账户',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          iconSize: 16,
-                          color: Colors.green,
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const Icon(Icons.delete, size: 16),
-                          onPressed: () => _confirmDelete(context, account, provider),
-                          tooltip: '删除账户',
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                          iconSize: 16,
-                          color: Colors.red,
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 12),
-              
-              // 余额显示
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '¥${account.balance.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: _parseColor(account.color),
                           ),
-                        ),
-                        // 显示记录金额和差额
-                        if (isPending) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Row(
                             children: [
-                              Text(
-                                '记录: ¥${account.recordedBalance!.toStringAsFixed(2)}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.amber.shade700,
-                                  fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: Text(
+                                  account.name,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark ? Colors.white : Colors.black,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '差额: ${diff > 0 ? '+' : ''}¥${diff.toStringAsFixed(2)}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: diff < 0 
-                                      ? Colors.red 
-                                      : diff > 0 
-                                          ? Colors.green 
-                                          : Colors.grey,
+                              if (isPending) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.amber,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ],
+                      ),
+                    ),
+                    // 桌面端显示操作按钮
+                    if (!isMobile) ...[
+                      const SizedBox(width: 8),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.calculate, size: 16),
+                            onPressed: () {
+                              setState(() {
+                                _recordingAccount = account;
+                                _recordValue = account.recordedBalance ?? account.balance;
+                              });
+                            },
+                            tooltip: '校对实际余额',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            iconSize: 16,
+                            color: Colors.blue,
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.edit, size: 16),
+                            onPressed: () => _showAccountDialog(context, account: account),
+                            tooltip: '编辑账户',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            iconSize: 16,
+                            color: Colors.green,
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.delete, size: 16),
+                            onPressed: () => _confirmDelete(context, account, provider),
+                            tooltip: '删除账户',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            iconSize: 16,
+                            color: Colors.red,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // 余额显示
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '¥${account.balance.toStringAsFixed(2)}',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: _parseColor(account.color),
+                            ),
+                          ),
+                          // 显示记录金额和差额
+                          if (isPending) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Text(
+                                  '记录: ¥${account.recordedBalance!.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.amber.shade700,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '差额: ${diff > 0 ? '+' : ''}¥${diff.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: diff < 0 
+                                        ? Colors.red 
+                                        : diff > 0 
+                                            ? Colors.green 
+                                            : Colors.grey,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // 标签
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (badDebt > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            margin: const EdgeInsets.only(bottom: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              border: Border.all(color: Colors.red.shade100),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '坏账 -¥${badDebt.toStringAsFixed(0)}',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.red.shade600,
+                              ),
+                            ),
+                          ),
+                        if (syncGain > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              border: Border.all(color: Colors.green.shade100),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '收益 +¥${syncGain.toStringAsFixed(0)}',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green.shade600,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  // 标签
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (badDebt > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          margin: const EdgeInsets.only(bottom: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            border: Border.all(color: Colors.red.shade100),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '坏账 -¥${badDebt.toStringAsFixed(0)}',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red.shade600,
-                            ),
-                          ),
-                        ),
-                      if (syncGain > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            border: Border.all(color: Colors.green.shade100),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '收益 +¥${syncGain.toStringAsFixed(0)}',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green.shade600,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -771,6 +772,7 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPending = currentAccount.recordedBalance != null;
     final diff = isPending ? (currentAccount.recordedBalance! - currentAccount.balance) : 0.0;
+    final isMobile = Responsive.isMobile(context);
     
     return Scaffold(
       appBar: AppBar(
@@ -794,184 +796,290 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
             ),
           ],
         ),
-        actions: [
+        // 移动端在 AppBar 显示操作按钮
+        actions: isMobile ? [
           IconButton(
             icon: const Icon(Icons.calculate),
-            onPressed: () {
+            onPressed: () async {
               widget.onRecordBalance();
-              // 操作完成后刷新数据
-              setState(() {
-                _refreshData();
-              });
+              await Future.delayed(const Duration(milliseconds: 100));
+              if (mounted) setState(() => _refreshData());
             },
             tooltip: '记录余额',
           ),
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () {
+            onPressed: () async {
               widget.onEdit();
-              // 编辑完成后刷新数据
-              setState(() {
-                _refreshData();
-              });
+              await Future.delayed(const Duration(milliseconds: 100));
+              if (mounted) setState(() => _refreshData());
             },
             tooltip: '编辑',
           ),
           IconButton(
             icon: const Icon(Icons.delete),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('确认删除'),
-                  content: Text('确定要删除账户"${currentAccount.name}"吗？相关的交易记录也会被删除。'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('取消'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        widget.provider.deleteAccount(currentAccount.id);
-                        Navigator.pop(context); // 关闭对话框
-                        Navigator.pop(context); // 关闭详情页
-                      },
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        backgroundColor: Colors.red,
-                      ),
-                      child: const Text('删除'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            onPressed: () => _showDeleteDialog(context),
             tooltip: '删除',
           ),
-        ],
+        ] : null,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // 账户类型和余额
-          Center(
-            child: Column(
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: _parseColor(currentAccount.color).withOpacity(0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.account_balance_wallet,
-                    color: _parseColor(currentAccount.color),
-                    size: 40,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '¥${currentAccount.balance.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                    color: _parseColor(currentAccount.color),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.grey.shade300),
-                  ),
-                  child: Text(
-                    currentAccount.type,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      body: isMobile 
+          ? _buildMobileLayout(isDark, isPending, diff)
+          : _buildDesktopLayout(isDark, isPending, diff),
+    );
+  }
+
+  // 移动端布局 - 单列
+  Widget _buildMobileLayout(bool isDark, bool isPending, double diff) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _buildAccountHeader(isDark),
+        const SizedBox(height: 32),
+        _buildInfoCard(isDark, isPending, diff),
+      ],
+    );
+  }
+
+  // 桌面端布局 - 左右分栏
+  Widget _buildDesktopLayout(bool isDark, bool isPending, double diff) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 左侧 - 账户信息
+        Expanded(
+          flex: 2,
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              _buildAccountHeader(isDark),
+              const SizedBox(height: 32),
+              _buildInfoCard(isDark, isPending, diff),
+            ],
           ),
-          const SizedBox(height: 32),
-          
-          // 详细信息卡片
-          Card(
+        ),
+        // 右侧 - 操作面板
+        Container(
+          width: 280,
+          margin: const EdgeInsets.all(24),
+          child: Card(
             elevation: 2,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '账户信息',
+                    '操作',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: isDark ? Colors.white : Colors.black,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  _buildInfoRow(
-                    Icons.account_balance_wallet,
-                    '账户类型',
-                    currentAccount.type,
-                    isDark,
+                  const SizedBox(height: 20),
+                  _buildActionButton(
+                    icon: Icons.calculate,
+                    label: '校对实际余额',
+                    color: Colors.blue,
+                    onPressed: () async {
+                      widget.onRecordBalance();
+                      await Future.delayed(const Duration(milliseconds: 100));
+                      if (mounted) setState(() => _refreshData());
+                    },
                   ),
-                  const Divider(height: 24),
-                  _buildInfoRow(
-                    Icons.attach_money,
-                    '当前余额',
-                    '¥${currentAccount.balance.toStringAsFixed(2)}',
-                    isDark,
+                  const SizedBox(height: 12),
+                  _buildActionButton(
+                    icon: Icons.edit,
+                    label: '编辑账户',
+                    color: Colors.green,
+                    onPressed: () async {
+                      widget.onEdit();
+                      await Future.delayed(const Duration(milliseconds: 100));
+                      if (mounted) setState(() => _refreshData());
+                    },
                   ),
-                  if (currentBadDebt > 0) ...[
-                    const Divider(height: 24),
-                    _buildInfoRow(
-                      Icons.trending_down,
-                      '历史累计坏账',
-                      '¥${currentBadDebt.toStringAsFixed(2)}',
-                      isDark,
-                      valueColor: Colors.red,
-                    ),
-                  ],
-                  if (currentSyncGain > 0) ...[
-                    const Divider(height: 24),
-                    _buildInfoRow(
-                      Icons.trending_up,
-                      '历史累计收益',
-                      '¥${currentSyncGain.toStringAsFixed(2)}',
-                      isDark,
-                      valueColor: Colors.green,
-                    ),
-                  ],
-                  if (isPending) ...[
-                    const Divider(height: 24),
-                    _buildInfoRow(
-                      Icons.edit_note,
-                      '记录余额',
-                      '¥${currentAccount.recordedBalance!.toStringAsFixed(2)}',
-                      isDark,
-                    ),
-                    const Divider(height: 24),
-                    _buildInfoRow(
-                      Icons.compare_arrows,
-                      '预期差额',
-                      '${diff > 0 ? '+' : ''}¥${diff.toStringAsFixed(2)}',
-                      isDark,
-                      valueColor: diff < 0 ? Colors.red : diff > 0 ? Colors.green : null,
-                    ),
-                  ],
+                  const SizedBox(height: 12),
+                  _buildActionButton(
+                    icon: Icons.delete,
+                    label: '删除账户',
+                    color: Colors.red,
+                    onPressed: () => _showDeleteDialog(context),
+                  ),
                 ],
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, color: color),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withOpacity(0.5)),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  Widget _buildAccountHeader(bool isDark) {
+    return Center(
+      child: Column(
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: _parseColor(currentAccount.color).withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.account_balance_wallet,
+              color: _parseColor(currentAccount.color),
+              size: 40,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '¥${currentAccount.balance.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 36,
+              fontWeight: FontWeight.bold,
+              color: _parseColor(currentAccount.color),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.grey.shade300),
+            ),
+            child: Text(
+              currentAccount.type,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoCard(bool isDark, bool isPending, double diff) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '账户信息',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : Colors.black,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildInfoRow(
+              Icons.account_balance_wallet,
+              '账户类型',
+              currentAccount.type,
+              isDark,
+            ),
+            const Divider(height: 24),
+            _buildInfoRow(
+              Icons.attach_money,
+              '当前余额',
+              '¥${currentAccount.balance.toStringAsFixed(2)}',
+              isDark,
+            ),
+            if (currentBadDebt > 0) ...[
+              const Divider(height: 24),
+              _buildInfoRow(
+                Icons.trending_down,
+                '历史累计坏账',
+                '¥${currentBadDebt.toStringAsFixed(2)}',
+                isDark,
+                valueColor: Colors.red,
+              ),
+            ],
+            if (currentSyncGain > 0) ...[
+              const Divider(height: 24),
+              _buildInfoRow(
+                Icons.trending_up,
+                '历史累计收益',
+                '¥${currentSyncGain.toStringAsFixed(2)}',
+                isDark,
+                valueColor: Colors.green,
+              ),
+            ],
+            if (isPending) ...[
+              const Divider(height: 24),
+              _buildInfoRow(
+                Icons.edit_note,
+                '记录余额',
+                '¥${currentAccount.recordedBalance!.toStringAsFixed(2)}',
+                isDark,
+              ),
+              const Divider(height: 24),
+              _buildInfoRow(
+                Icons.compare_arrows,
+                '预期差额',
+                '${diff > 0 ? '+' : ''}¥${diff.toStringAsFixed(2)}',
+                isDark,
+                valueColor: diff < 0 ? Colors.red : diff > 0 ? Colors.green : null,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('确认删除'),
+        content: Text('确定要删除账户"${currentAccount.name}"吗？相关的交易记录也会被删除。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () {
+              widget.provider.deleteAccount(currentAccount.id);
+              Navigator.pop(context); // 关闭对话框
+              Navigator.pop(context); // 关闭详情页
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.red,
+            ),
+            child: const Text('删除'),
           ),
         ],
       ),

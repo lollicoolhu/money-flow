@@ -1269,216 +1269,314 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isMobile = Responsive.isMobile(context);
     
     return Scaffold(
       appBar: AppBar(
         title: const Text('交易详情'),
-        actions: [
+        // 移动端在 AppBar 显示操作按钮
+        actions: isMobile ? [
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () {
+            onPressed: () async {
               widget.onEdit();
-              // 编辑完成后刷新数据
-              setState(() {
-                _refreshData();
-              });
+              await Future.delayed(const Duration(milliseconds: 100));
+              if (mounted) setState(() => _refreshData());
             },
             tooltip: '编辑',
           ),
           IconButton(
             icon: const Icon(Icons.delete),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('删除交易'),
-                  content: const Text('确定要删除这笔交易吗？'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('取消'),
-                    ),
-                    ElevatedButton(
-                      onPressed: () {
-                        widget.provider.deleteTransaction(currentTx.id);
-                        Navigator.pop(context); // 关闭对话框
-                        Navigator.pop(context); // 关闭详情页
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text('删除'),
-                    ),
-                  ],
-                ),
-              );
-            },
+            onPressed: () => _showDeleteDialog(context),
             tooltip: '删除',
           ),
-        ],
+        ] : null,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // 类型图标和金额
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: isMobile 
+          ? _buildMobileLayout(isDark)
+          : _buildDesktopLayout(isDark),
+    );
+  }
+
+  // 移动端布局 - 单列
+  Widget _buildMobileLayout(bool isDark) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _buildTransactionHeader(isDark),
+        const SizedBox(height: 32),
+        _buildInfoCard(isDark),
+      ],
+    );
+  }
+
+  // 桌面端布局 - 左右分栏
+  Widget _buildDesktopLayout(bool isDark) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 左侧 - 交易信息
+        Expanded(
+          flex: 2,
+          child: ListView(
+            padding: const EdgeInsets.all(24),
             children: [
-              Center(
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: currentTx.type == TransactionType.income
-                        ? Colors.green.withOpacity(0.1)
-                        : currentTx.type == TransactionType.expense
-                            ? Colors.red.withOpacity(0.1)
-                            : Colors.blue.withOpacity(0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    currentTx.type == TransactionType.income
-                        ? Icons.arrow_downward
-                        : currentTx.type == TransactionType.expense
-                            ? Icons.arrow_upward
-                            : Icons.swap_horiz,
-                    color: currentTx.type == TransactionType.income
-                        ? Colors.green
-                        : currentTx.type == TransactionType.expense
-                            ? Colors.red
-                            : Colors.blue,
-                    size: 40,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Center(
-                child: Text(
-                  '${currentTx.type == TransactionType.income ? '+' : currentTx.type == TransactionType.expense ? '-' : ''}¥${currentTx.amount.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                    color: currentTx.type == TransactionType.income
-                        ? Colors.green
-                        : currentTx.type == TransactionType.expense
-                            ? Colors.red
-                            : Colors.blue,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: currentTx.type == TransactionType.income
-                        ? Colors.green.shade50
-                        : currentTx.type == TransactionType.expense
-                            ? Colors.red.shade50
-                            : Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: currentTx.type == TransactionType.income
-                          ? Colors.green.shade200
-                          : currentTx.type == TransactionType.expense
-                              ? Colors.red.shade200
-                              : Colors.blue.shade200,
-                    ),
-                  ),
-                  child: Text(
-                    currentTx.category,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: currentTx.type == TransactionType.income
-                          ? Colors.green.shade700
-                          : currentTx.type == TransactionType.expense
-                              ? Colors.red.shade700
-                              : Colors.blue.shade700,
-                    ),
-                  ),
-                ),
-              ),
+              _buildTransactionHeader(isDark),
+              const SizedBox(height: 32),
+              _buildInfoCard(isDark),
             ],
           ),
-          const SizedBox(height: 32),
-          
-          // 详细信息卡片
-          Card(
+        ),
+        // 右侧 - 操作面板
+        Container(
+          width: 280,
+          margin: const EdgeInsets.all(24),
+          child: Card(
             elevation: 2,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '交易信息',
+                    '操作',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: isDark ? Colors.white : Colors.black,
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  _buildInfoRow(
-                    Icons.calendar_today,
-                    '日期',
-                    DateFormat('yyyy年MM月dd日').format(currentTx.date),
-                    isDark,
+                  const SizedBox(height: 20),
+                  _buildActionButton(
+                    icon: Icons.edit,
+                    label: '编辑交易',
+                    color: Colors.blue,
+                    onPressed: () async {
+                      widget.onEdit();
+                      await Future.delayed(const Duration(milliseconds: 100));
+                      if (mounted) setState(() => _refreshData());
+                    },
                   ),
-                  const Divider(height: 24),
-                  _buildInfoRow(
-                    Icons.account_balance_wallet,
-                    '账户',
-                    currentAccount.name,
-                    isDark,
+                  const SizedBox(height: 12),
+                  _buildActionButton(
+                    icon: Icons.delete,
+                    label: '删除交易',
+                    color: Colors.red,
+                    onPressed: () => _showDeleteDialog(context),
                   ),
-                  if (currentTx.type == TransactionType.transfer && currentToAccount != null) ...[
-                    const Divider(height: 24),
-                    _buildInfoRow(
-                      Icons.account_balance_wallet,
-                      '转入账户',
-                      currentToAccount.name,
-                      isDark,
-                    ),
-                  ],
-                  const Divider(height: 24),
-                  _buildInfoRow(
-                    Icons.trending_up,
-                    '余额变化',
-                    '${currentSnapshot['beforeFrom'].toStringAsFixed(2)} → ${currentSnapshot['afterFrom'].toStringAsFixed(2)}',
-                    isDark,
-                  ),
-                  if (currentTx.type == TransactionType.transfer && 
-                      currentSnapshot['beforeTo'] != null && 
-                      currentSnapshot['afterTo'] != null) ...[
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 40),
-                      child: Text(
-                        '${currentSnapshot['beforeTo'].toStringAsFixed(2)} → ${currentSnapshot['afterTo'].toStringAsFixed(2)}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.blue.shade600,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (currentTx.note.isNotEmpty) ...[
-                    const Divider(height: 24),
-                    _buildInfoRow(
-                      Icons.note,
-                      '备注',
-                      currentTx.note,
-                      isDark,
-                    ),
-                  ],
                 ],
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onPressed,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, color: color),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withOpacity(0.5)),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  Widget _buildTransactionHeader(bool isDark) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: currentTx.type == TransactionType.income
+                  ? Colors.green.withOpacity(0.1)
+                  : currentTx.type == TransactionType.expense
+                      ? Colors.red.withOpacity(0.1)
+                      : Colors.blue.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              currentTx.type == TransactionType.income
+                  ? Icons.arrow_downward
+                  : currentTx.type == TransactionType.expense
+                      ? Icons.arrow_upward
+                      : Icons.swap_horiz,
+              color: currentTx.type == TransactionType.income
+                  ? Colors.green
+                  : currentTx.type == TransactionType.expense
+                      ? Colors.red
+                      : Colors.blue,
+              size: 40,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: Text(
+            '${currentTx.type == TransactionType.income ? '+' : currentTx.type == TransactionType.expense ? '-' : ''}¥${currentTx.amount.toStringAsFixed(2)}',
+            style: TextStyle(
+              fontSize: 36,
+              fontWeight: FontWeight.bold,
+              color: currentTx.type == TransactionType.income
+                  ? Colors.green
+                  : currentTx.type == TransactionType.expense
+                      ? Colors.red
+                      : Colors.blue,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: currentTx.type == TransactionType.income
+                  ? Colors.green.shade50
+                  : currentTx.type == TransactionType.expense
+                      ? Colors.red.shade50
+                      : Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: currentTx.type == TransactionType.income
+                    ? Colors.green.shade200
+                    : currentTx.type == TransactionType.expense
+                        ? Colors.red.shade200
+                        : Colors.blue.shade200,
+              ),
+            ),
+            child: Text(
+              currentTx.category,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                color: currentTx.type == TransactionType.income
+                    ? Colors.green.shade700
+                    : currentTx.type == TransactionType.expense
+                        ? Colors.red.shade700
+                        : Colors.blue.shade700,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInfoCard(bool isDark) {
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '交易信息',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : Colors.black,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildInfoRow(
+              Icons.calendar_today,
+              '日期',
+              DateFormat('yyyy年MM月dd日').format(currentTx.date),
+              isDark,
+            ),
+            const Divider(height: 24),
+            _buildInfoRow(
+              Icons.account_balance_wallet,
+              '账户',
+              currentAccount.name,
+              isDark,
+            ),
+            if (currentTx.type == TransactionType.transfer && currentToAccount != null) ...[
+              const Divider(height: 24),
+              _buildInfoRow(
+                Icons.account_balance_wallet,
+                '转入账户',
+                currentToAccount.name,
+                isDark,
+              ),
+            ],
+            const Divider(height: 24),
+            _buildInfoRow(
+              Icons.trending_up,
+              '余额变化',
+              '${currentSnapshot['beforeFrom'].toStringAsFixed(2)} → ${currentSnapshot['afterFrom'].toStringAsFixed(2)}',
+              isDark,
+            ),
+            if (currentTx.type == TransactionType.transfer && 
+                currentSnapshot['beforeTo'] != null && 
+                currentSnapshot['afterTo'] != null) ...[
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(left: 40),
+                child: Text(
+                  '${currentSnapshot['beforeTo'].toStringAsFixed(2)} → ${currentSnapshot['afterTo'].toStringAsFixed(2)}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Colors.blue.shade600,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ),
+            ],
+            if (currentTx.note.isNotEmpty) ...[
+              const Divider(height: 24),
+              _buildInfoRow(
+                Icons.note,
+                '备注',
+                currentTx.note,
+                isDark,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('删除交易'),
+        content: const Text('确定要删除这笔交易吗？'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              widget.provider.deleteTransaction(currentTx.id);
+              Navigator.pop(context); // 关闭对话框
+              Navigator.pop(context); // 关闭详情页
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('删除'),
           ),
         ],
       ),
