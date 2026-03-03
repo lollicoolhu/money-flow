@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'providers/app_provider.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/pin_screen.dart';
+import 'services/pin_service.dart';
 
 void main() {
   runApp(const MyApp());
@@ -63,10 +65,28 @@ class _SplashScreenState extends State<SplashScreen> {
     
     // 根据结果导航到相应页面
     if (success) {
-      // 自动登录成功，进入主页
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
-      );
+      // 自动登录成功，检查是否需要 PIN 验证
+      final pinEnabled = await PinService.isPinEnabled();
+      if (pinEnabled) {
+        // 需要 PIN 验证
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (ctx) => PinScreen(
+              mode: PinScreenMode.verify,
+              onSuccess: () {
+                Navigator.of(ctx).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const HomeScreen()),
+                );
+              },
+            ),
+          ),
+        );
+      } else {
+        // 不需要 PIN，直接进入主页
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
+        );
+      }
     } else {
       // 自动登录失败，显示登录页
       Navigator.of(context).pushReplacement(

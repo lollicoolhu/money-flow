@@ -1,10 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
+import '../services/pin_service.dart';
+import '../services/biometric_service.dart';
 import 'backup_screen.dart';
+import 'pin_screen.dart';
 
-class MoreScreen extends StatelessWidget {
+class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
+
+  @override
+  State<MoreScreen> createState() => _MoreScreenState();
+}
+
+class _MoreScreenState extends State<MoreScreen> {
+  bool _pinEnabled = false;
+  bool _biometricEnabled = false;
+  bool _biometricAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final pinEnabled = await PinService.isPinEnabled();
+    final biometricEnabled = await PinService.isBiometricEnabled();
+    final biometricAvailable = await BiometricService.canCheckBiometrics();
+    
+    if (mounted) {
+      setState(() {
+        _pinEnabled = pinEnabled;
+        _biometricEnabled = biometricEnabled;
+        _biometricAvailable = biometricAvailable;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +51,12 @@ class MoreScreen extends StatelessWidget {
       children: [
         // 总净资产卡片
         _buildTotalAssetsCard(totalBalance, isDark),
+        const SizedBox(height: 24),
+
+        // 安全设置
+        _buildSectionTitle('安全设置', isDark),
+        const SizedBox(height: 12),
+        _buildSecuritySettings(isDark),
         const SizedBox(height: 24),
 
         // 功能列表
@@ -39,7 +77,222 @@ class MoreScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildSecuritySettings(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey.shade900 : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // PIN 码开关
+          _buildSwitchItem(
+            icon: Icons.pin,
+            title: 'PIN 码锁定',
+            subtitle: _pinEnabled ? '已启用' : '未启用',
+            value: _pinEnabled,
+            onChanged: (value) => _handlePinToggle(value),
+            isDark: isDark,
+          ),
+          if (_pinEnabled) ...[
+            Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+            // 修改 PIN
+            _buildActionItem(
+              icon: Icons.edit,
+              title: '修改 PIN 码',
+              onTap: () => _showChangePinScreen(),
+              isDark: isDark,
+            ),
+            // 生物识别（仅在支持时显示）
+            if (_biometricAvailable && PinService.isBiometricSupported) ...[
+              Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+              _buildSwitchItem(
+                icon: Icons.fingerprint,
+                title: '生物识别',
+                subtitle: _biometricEnabled ? '已启用' : '未启用',
+                value: _biometricEnabled,
+                onChanged: (value) => _handleBiometricToggle(value),
+                isDark: isDark,
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
 
+  Future<void> _handlePinToggle(bool value) async {
+    if (value) {
+      // 启用 PIN - 显示设置界面
+      final result = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PinScreen(
+            mode: PinScreenMode.setup,
+            onSuccess: () => Navigator.pop(context, true),
+            onCancel: () => Navigator.pop(context, false),
+          ),
+        ),
+      );
+      if (result == true) {
+        await _loadSettings();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('PIN 码已设置')),
+          );
+        }
+      }
+    } else {
+      // 禁用 PIN - 先验证
+      final result = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PinScreen(
+            mode: PinScreenMode.verify,
+            onSuccess: () => Navigator.pop(context, true),
+            onCancel: () => Navigator.pop(context, false),
+          ),
+        ),
+      );
+      if (result == true) {
+        await PinService.clearPin();
+        await _loadSettings();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('PIN 码已关闭')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _handleBiometricToggle(bool value) async {
+    await PinService.setBiometricEnabled(value);
+    await _loadSettings();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(value ? '生物识别已启用' : '生物识别已关闭')),
+      );
+    }
+  }
+
+  Future<void> _showChangePinScreen() async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PinScreen(
+          mode: PinScreenMode.change,
+          onSuccess: () => Navigator.pop(context, true),
+          onCancel: () => Navigator.pop(context, false),
+        ),
+      ),
+    );
+    if (result == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PIN 码已修改')),
+      );
+    }
+  }
+
+  Widget _buildSwitchItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required bool isDark,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.blue.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: Colors.blue, size: 24),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : Colors.black,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionItem({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    required bool isDark,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: Colors.orange, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white : Colors.black,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
   Widget _buildTotalAssetsCard(double totalBalance, bool isDark) {
     final isPositive = totalBalance >= 0;
     
