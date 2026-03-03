@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../services/settings_service.dart';
+import 'package:provider/provider.dart';
+import '../providers/app_provider.dart';
+import '../constants.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -12,7 +14,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<String> _expenseCategories = [];
   List<String> _incomeCategories = [];
   List<String> _accountColors = [];
-  bool _isLoading = true;
 
   @override
   void initState() {
@@ -20,19 +21,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadSettings();
   }
 
-  Future<void> _loadSettings() async {
-    final expense = await SettingsService.getExpenseCategories(includeSystem: true);
-    final income = await SettingsService.getIncomeCategories(includeSystem: true);
-    final colors = await SettingsService.getAccountColors();
-    
-    if (mounted) {
-      setState(() {
-        _expenseCategories = expense;
-        _incomeCategories = income;
-        _accountColors = colors;
-        _isLoading = false;
-      });
-    }
+  void _loadSettings() {
+    final provider = context.read<AppProvider>();
+    setState(() {
+      _expenseCategories = List.from(provider.expenseCategories);
+      _incomeCategories = List.from(provider.incomeCategories);
+      _accountColors = List.from(provider.accountColors);
+    });
   }
 
   @override
@@ -50,18 +45,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _buildSection('支出类别', _expenseCategories, 'expense', isDark),
-                const SizedBox(height: 24),
-                _buildSection('收入类别', _incomeCategories, 'income', isDark),
-                const SizedBox(height: 24),
-                _buildColorSection('账户颜色', _accountColors, isDark),
-              ],
-            ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildSection('支出类别', _expenseCategories, 'expense', isDark),
+          const SizedBox(height: 24),
+          _buildSection('收入类别', _incomeCategories, 'income', isDark),
+          const SizedBox(height: 24),
+          _buildColorSection('账户颜色', _accountColors, isDark),
+        ],
+      ),
     );
   }
 
@@ -112,7 +105,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildCategoryChip(String category, String type, bool isDark) {
-    // 系统类别不可删除
     final isSystemCategory = category == '坏账/差额调整' || category == '余额同步';
     
     return Chip(
@@ -178,7 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _buildColorItem(String colorHex, bool isDark) {
     final color = _parseColor(colorHex);
     return GestureDetector(
-      onLongPress: () => _removeColor(colorHex),
+      onTap: () => _removeColor(colorHex),
       child: Container(
         width: 48,
         height: 48,
@@ -193,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Center(
           child: Icon(
             Icons.close,
-            color: Colors.white.withOpacity(0.5),
+            color: Colors.white.withOpacity(0.7),
             size: 20,
           ),
         ),
@@ -240,66 +232,115 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (result != null && result.isNotEmpty) {
+      final provider = context.read<AppProvider>();
       if (type == 'expense') {
-        await SettingsService.addExpenseCategory(result);
+        if (!_expenseCategories.contains(result)) {
+          _expenseCategories.add(result);
+          await provider.updateExpenseCategories(_expenseCategories);
+          setState(() {});
+        }
       } else {
-        await SettingsService.addIncomeCategory(result);
+        if (!_incomeCategories.contains(result)) {
+          _incomeCategories.add(result);
+          await provider.updateIncomeCategories(_incomeCategories);
+          setState(() {});
+        }
       }
-      await _loadSettings();
     }
   }
 
   Future<void> _showAddColorDialog() async {
-    final colors = [
-      '#3B82F6', '#EF4444', '#10B981', '#F59E0B', '#6366F1',
-      '#EC4899', '#8B5CF6', '#14B8A6', '#F97316', '#84CC16',
-      '#06B6D4', '#A855F7', '#F43F5E', '#22C55E', '#0EA5E9',
-    ];
+    final controller = TextEditingController();
+    String? errorText;
     
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('选择颜色'),
-        content: SizedBox(
-          width: 280,
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: colors.map((colorHex) {
-              final color = _parseColor(colorHex);
-              final isSelected = _accountColors.contains(colorHex);
-              return GestureDetector(
-                onTap: isSelected ? null : () => Navigator.pop(context, colorHex),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(12),
-                    border: isSelected
-                        ? Border.all(color: Colors.grey, width: 3)
-                        : null,
-                  ),
-                  child: isSelected
-                      ? const Icon(Icons.check, color: Colors.white)
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('添加颜色'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: '输入色值，如 #FF5733',
+                  labelText: '颜色值',
+                  border: const OutlineInputBorder(),
+                  errorText: errorText,
+                  prefixIcon: controller.text.isNotEmpty && _isValidColor(controller.text)
+                      ? Container(
+                          margin: const EdgeInsets.all(8),
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: _parseColor(controller.text),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        )
                       : null,
                 ),
-              );
-            }).toList(),
+                onChanged: (value) {
+                  setDialogState(() {
+                    if (value.isEmpty) {
+                      errorText = null;
+                    } else if (!_isValidColor(value)) {
+                      errorText = '无效的颜色格式';
+                    } else if (_accountColors.contains(value.toUpperCase()) || 
+                               _accountColors.contains(value.toLowerCase())) {
+                      errorText = '颜色已存在';
+                    } else {
+                      errorText = null;
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '格式: #RRGGBB (如 #3B82F6)',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                final value = controller.text.trim();
+                if (_isValidColor(value) && errorText == null) {
+                  Navigator.pop(context, value.toUpperCase());
+                }
+              },
+              child: const Text('添加'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('取消'),
-          ),
-        ],
       ),
     );
 
     if (result != null) {
-      await SettingsService.addAccountColor(result);
-      await _loadSettings();
+      final provider = context.read<AppProvider>();
+      _accountColors.add(result);
+      await provider.updateAccountColors(_accountColors);
+      setState(() {});
+    }
+  }
+
+  bool _isValidColor(String value) {
+    if (!value.startsWith('#')) return false;
+    if (value.length != 7) return false;
+    try {
+      int.parse(value.substring(1), radix: 16);
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -323,12 +364,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (confirm == true) {
+      final provider = context.read<AppProvider>();
       if (type == 'expense') {
-        await SettingsService.removeExpenseCategory(category);
+        _expenseCategories.remove(category);
+        await provider.updateExpenseCategories(_expenseCategories);
       } else {
-        await SettingsService.removeIncomeCategory(category);
+        _incomeCategories.remove(category);
+        await provider.updateIncomeCategories(_incomeCategories);
       }
-      await _loadSettings();
+      setState(() {});
     }
   }
 
@@ -372,8 +416,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (confirm == true) {
-      await SettingsService.removeAccountColor(color);
-      await _loadSettings();
+      final provider = context.read<AppProvider>();
+      _accountColors.remove(color);
+      await provider.updateAccountColors(_accountColors);
+      setState(() {});
     }
   }
 
@@ -397,8 +443,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (confirm == true) {
-      await SettingsService.resetToDefaults();
-      await _loadSettings();
+      final provider = context.read<AppProvider>();
+      final defaultExpense = List<String>.from(AppConstants.categories['EXPENSE']!);
+      final defaultIncome = List<String>.from(AppConstants.categories['INCOME']!);
+      final defaultColors = List<String>.from(AppConstants.colors);
+      
+      await provider.updateExpenseCategories(defaultExpense);
+      await provider.updateIncomeCategories(defaultIncome);
+      await provider.updateAccountColors(defaultColors);
+      
+      setState(() {
+        _expenseCategories = defaultExpense;
+        _incomeCategories = defaultIncome;
+        _accountColors = defaultColors;
+      });
+      
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('已恢复默认设置')),

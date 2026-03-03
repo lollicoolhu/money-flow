@@ -7,12 +7,16 @@ import '../models/user.dart';
 import '../services/database_service.dart';
 import '../services/encryption_service.dart';
 import '../services/backup_service.dart';
+import '../services/settings_service.dart';
 
 class AppProvider with ChangeNotifier {
   User? _currentUser;
   String? _sessionKey;
   List<Account> _accounts = [];
   List<Transaction> _transactions = [];
+  List<String> _expenseCategories = [];
+  List<String> _incomeCategories = [];
+  List<String> _accountColors = [];
   bool _isDataLoaded = false;
   String _dbStatus = 'connected';
   bool _hideAmounts = false;
@@ -20,17 +24,32 @@ class AppProvider with ChangeNotifier {
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
   List<Transaction> get transactions => _transactions;
+  List<String> get expenseCategories => _expenseCategories;
+  List<String> get incomeCategories => _incomeCategories;
+  List<String> get accountColors => _accountColors;
   bool get isDataLoaded => _isDataLoaded;
   String get dbStatus => _dbStatus;
   bool get hideAmounts => _hideAmounts;
 
-  void toggleHideAmounts() {
+  void toggleHideAmounts() async {
     _hideAmounts = !_hideAmounts;
     notifyListeners();
+    // 持久化到本地
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('MF_HIDE_AMOUNTS', _hideAmounts);
+  }
+
+  // 加载隐藏金额设置
+  Future<void> _loadHideAmountsSetting() async {
+    final prefs = await SharedPreferences.getInstance();
+    _hideAmounts = prefs.getBool('MF_HIDE_AMOUNTS') ?? false;
   }
 
   /// 初始化并尝试自动登录
   Future<bool> tryAutoLogin() async {
+    // 先加载本地设置
+    await _loadHideAmountsSetting();
+    
     try {
       final prefs = await SharedPreferences.getInstance();
       final username = prefs.getString('MF_USERNAME');
@@ -90,6 +109,30 @@ class AppProvider with ChangeNotifier {
         _transactions = (decrypted['transactions'] as List)
             .map((t) => Transaction.fromJson(t))
             .toList();
+        // 加载自定义设置
+        if (decrypted['expenseCategories'] != null) {
+          _expenseCategories = List<String>.from(decrypted['expenseCategories']);
+          await SettingsService.setExpenseCategories(_expenseCategories);
+        } else {
+          _expenseCategories = await SettingsService.getExpenseCategories(includeSystem: true);
+        }
+        if (decrypted['incomeCategories'] != null) {
+          _incomeCategories = List<String>.from(decrypted['incomeCategories']);
+          await SettingsService.setIncomeCategories(_incomeCategories);
+        } else {
+          _incomeCategories = await SettingsService.getIncomeCategories(includeSystem: true);
+        }
+        if (decrypted['accountColors'] != null) {
+          _accountColors = List<String>.from(decrypted['accountColors']);
+          await SettingsService.setAccountColors(_accountColors);
+        } else {
+          _accountColors = await SettingsService.getAccountColors();
+        }
+      } else {
+        // 新用户，加载默认设置
+        _expenseCategories = await SettingsService.getExpenseCategories(includeSystem: true);
+        _incomeCategories = await SettingsService.getIncomeCategories(includeSystem: true);
+        _accountColors = await SettingsService.getAccountColors();
       }
 
       _isDataLoaded = true;
@@ -112,6 +155,9 @@ class AppProvider with ChangeNotifier {
       final data = {
         'accounts': _accounts.map((a) => a.toJson()).toList(),
         'transactions': _transactions.map((t) => t.toJson()).toList(),
+        'expenseCategories': _expenseCategories,
+        'incomeCategories': _incomeCategories,
+        'accountColors': _accountColors,
       };
 
       final encrypted = await EncryptionService.encrypt(data, _sessionKey!);
@@ -379,8 +425,37 @@ class AppProvider with ChangeNotifier {
     _sessionKey = null;
     _accounts = [];
     _transactions = [];
+    _expenseCategories = [];
+    _incomeCategories = [];
+    _accountColors = [];
     _isDataLoaded = false;
     notifyListeners();
+  }
+
+  // ==================== 设置管理 ====================
+
+  /// 更新支出类别
+  Future<void> updateExpenseCategories(List<String> categories) async {
+    _expenseCategories = List.from(categories);
+    await SettingsService.setExpenseCategories(categories);
+    notifyListeners();
+    saveData();
+  }
+
+  /// 更新收入类别
+  Future<void> updateIncomeCategories(List<String> categories) async {
+    _incomeCategories = List.from(categories);
+    await SettingsService.setIncomeCategories(categories);
+    notifyListeners();
+    saveData();
+  }
+
+  /// 更新账户颜色
+  Future<void> updateAccountColors(List<String> colors) async {
+    _accountColors = List.from(colors);
+    await SettingsService.setAccountColors(colors);
+    notifyListeners();
+    saveData();
   }
 
   /// 手动同步数据（从服务器拉取最新数据）
@@ -405,6 +480,19 @@ class AppProvider with ChangeNotifier {
         _transactions = (decrypted['transactions'] as List)
             .map((t) => Transaction.fromJson(t))
             .toList();
+        // 同步自定义设置
+        if (decrypted['expenseCategories'] != null) {
+          _expenseCategories = List<String>.from(decrypted['expenseCategories']);
+          await SettingsService.setExpenseCategories(_expenseCategories);
+        }
+        if (decrypted['incomeCategories'] != null) {
+          _incomeCategories = List<String>.from(decrypted['incomeCategories']);
+          await SettingsService.setIncomeCategories(_incomeCategories);
+        }
+        if (decrypted['accountColors'] != null) {
+          _accountColors = List<String>.from(decrypted['accountColors']);
+          await SettingsService.setAccountColors(_accountColors);
+        }
       }
 
       _dbStatus = 'connected';
@@ -429,6 +517,9 @@ class AppProvider with ChangeNotifier {
         accounts: _accounts,
         transactions: _transactions,
         username: _currentUser?.username,
+        expenseCategories: _expenseCategories,
+        incomeCategories: _incomeCategories,
+        accountColors: _accountColors,
       );
       return filePath;
     } catch (e) {
@@ -478,6 +569,19 @@ class AppProvider with ChangeNotifier {
   Future<void> _replaceWithBackupData(BackupData backupData) async {
     _accounts = List.from(backupData.accounts);
     _transactions = List.from(backupData.transactions);
+    // 恢复自定义设置
+    if (backupData.expenseCategories != null) {
+      _expenseCategories = List.from(backupData.expenseCategories!);
+      await SettingsService.setExpenseCategories(_expenseCategories);
+    }
+    if (backupData.incomeCategories != null) {
+      _incomeCategories = List.from(backupData.incomeCategories!);
+      await SettingsService.setIncomeCategories(_incomeCategories);
+    }
+    if (backupData.accountColors != null) {
+      _accountColors = List.from(backupData.accountColors!);
+      await SettingsService.setAccountColors(_accountColors);
+    }
     _isDataLoaded = true;
     notifyListeners();
   }

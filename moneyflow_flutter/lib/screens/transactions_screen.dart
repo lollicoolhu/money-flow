@@ -7,7 +7,6 @@ import '../models/transaction.dart';
 import '../models/transaction_type.dart';
 import '../constants.dart';
 import '../utils/responsive.dart';
-import '../services/settings_service.dart';
 import '../utils/amount_formatter.dart';
 
 const _uuid = Uuid();
@@ -360,26 +359,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
             // 展开的交易列表
             if (isExpanded)
-              ...transactionsWithSnapshots.map((txData) {
-                final tx = txData['transaction'];
-                final snapshot = txData['snapshot'];
-                
-                final account = accounts.cast<dynamic>().firstWhere(
-                  (a) => a.id == tx.accountId,
-                  orElse: () => null,
-                );
-                
-                if (account == null) return const SizedBox.shrink();
-                
-                final toAccount = tx.toAccountId != null 
-                    ? accounts.cast<dynamic>().firstWhere(
-                        (a) => a.id == tx.toAccountId,
-                        orElse: () => null,
-                      )
-                    : null;
-                
-                return _buildMobileTransactionCard(tx, account, toAccount, snapshot, provider);
-              }),
+              ..._buildTransactionListWithSystemGroups(transactionsWithSnapshots, accounts, provider),
             // 分隔线
             if (index < groupedTransactions.length - 1)
               Divider(
@@ -390,6 +370,34 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         );
       },
     );
+  }
+
+  // 构建交易列表（简化版，不折叠系统交易）
+  List<Widget> _buildTransactionListWithSystemGroups(
+    List<Map<String, dynamic>> transactionsWithSnapshots,
+    List accounts,
+    dynamic provider,
+  ) {
+    final widgets = <Widget>[];
+    
+    for (final txData in transactionsWithSnapshots) {
+      final tx = txData['transaction'];
+      final account = accounts.cast<dynamic>().firstWhere(
+        (a) => a.id == tx.accountId,
+        orElse: () => null,
+      );
+      if (account != null) {
+        final toAccount = tx.toAccountId != null 
+            ? accounts.cast<dynamic>().firstWhere(
+                (a) => a.id == tx.toAccountId,
+                orElse: () => null,
+              )
+            : null;
+        widgets.add(_buildMobileTransactionCard(tx, account, toAccount, txData['snapshot'], provider));
+      }
+    }
+    
+    return widgets;
   }
 
   Widget _buildMobileTransactionCard(dynamic tx, dynamic account, dynamic toAccount, Map<String, dynamic> snapshot, provider) {
@@ -896,11 +904,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         ),
                         tooltip: '查看详情',
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red, size: 18),
-                        onPressed: () => _confirmDelete(context, tx.id),
-                        tooltip: '删除',
-                      ),
+                      // 系统交易不显示删除按钮
+                      if (tx.category != '余额同步' && tx.category != '坏账/差额调整')
+                        IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                          onPressed: () => _confirmDelete(context, tx.id),
+                          tooltip: '删除',
+                        ),
                     ],
                   ),
                 ),
@@ -977,13 +987,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => _TransactionDetailPage(
+        builder: (ctx) => _TransactionDetailPage(
           tx: tx,
           account: account,
           toAccount: toAccount,
           snapshot: snapshot,
           provider: provider,
-          onEdit: () => _showTransactionDialog(context, transaction: tx),
+          onEdit: (Transaction currentTx) async => _showTransactionDialog(ctx, transaction: currentTx),
         ),
       ),
     );
@@ -1020,13 +1030,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  void _showTransactionDialog(BuildContext context, {Transaction? transaction}) async {
+  Future<void> _showTransactionDialog(BuildContext context, {Transaction? transaction}) async {
     final provider = context.read<AppProvider>();
     final accounts = provider.accounts;
     
-    // 加载自定义类别
-    final expenseCategories = await SettingsService.getExpenseCategories();
-    final incomeCategories = await SettingsService.getIncomeCategories();
+    // 使用 AppProvider 中的类别
+    final expenseCategories = List<String>.from(provider.expenseCategories);
+    final incomeCategories = List<String>.from(provider.incomeCategories);
+    // 排除系统类别
+    expenseCategories.remove('坏账/差额调整');
+    incomeCategories.remove('余额同步');
     
     TransactionType selectedType = transaction?.type ?? TransactionType.expense;
     String selectedAccountId = transaction?.accountId ?? accounts[0].id;
@@ -1038,8 +1051,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // 确保选中的类别在列表中
     String selectedCategory = transaction?.category ?? 
         (selectedType == TransactionType.income 
-            ? incomeCategories[0]
-            : expenseCategories[0]);
+            ? (incomeCategories.isNotEmpty ? incomeCategories[0] : '其他')
+            : (expenseCategories.isNotEmpty ? expenseCategories[0] : '其他'));
     
     // 如果编辑时类别不在列表中，添加到列表
     if (transaction != null && selectedType == TransactionType.income && 
@@ -1055,7 +1068,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 
     if (!context.mounted) return;
     
-    showDialog(
+    await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -1210,7 +1223,7 @@ class _TransactionDetailPage extends StatefulWidget {
   final dynamic toAccount;
   final Map<String, dynamic> snapshot;
   final dynamic provider;
-  final VoidCallback onEdit;
+  final Future<void> Function(Transaction) onEdit;
 
   const _TransactionDetailPage({
     required this.tx,
@@ -1286,6 +1299,12 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
     };
   }
 
+  // 检查是否为系统交易
+  bool get _isSystemTransaction {
+    final category = currentTx.category;
+    return category == '余额同步' || category == '坏账/差额调整';
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -1296,20 +1315,21 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
         title: const Text('交易详情'),
         // 移动端在 AppBar 显示操作按钮
         actions: isMobile ? [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () async {
-              widget.onEdit();
-              await Future.delayed(const Duration(milliseconds: 100));
-              if (mounted) setState(() => _refreshData());
-            },
-            tooltip: '编辑',
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            onPressed: () => _showDeleteDialog(context),
-            tooltip: '删除',
-          ),
+          if (!_isSystemTransaction) ...[
+            IconButton(
+              icon: const Icon(Icons.edit),
+              onPressed: () async {
+                await widget.onEdit(currentTx);
+                if (mounted) setState(() => _refreshData());
+              },
+              tooltip: '编辑',
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete),
+              onPressed: () => _showDeleteDialog(context),
+              tooltip: '删除',
+            ),
+          ],
         ] : null,
       ),
       body: isMobile 
@@ -1369,23 +1389,47 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _buildActionButton(
-                    icon: Icons.edit,
-                    label: '编辑交易',
-                    color: Colors.blue,
-                    onPressed: () async {
-                      widget.onEdit();
-                      await Future.delayed(const Duration(milliseconds: 100));
-                      if (mounted) setState(() => _refreshData());
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildActionButton(
-                    icon: Icons.delete,
-                    label: '删除交易',
-                    color: Colors.red,
-                    onPressed: () => _showDeleteDialog(context),
-                  ),
+                  if (_isSystemTransaction)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.info_outline, color: Colors.orange, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '系统记录不可修改',
+                              style: TextStyle(
+                                color: Colors.orange.shade700,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    _buildActionButton(
+                      icon: Icons.edit,
+                      label: '编辑交易',
+                      color: Colors.blue,
+                      onPressed: () async {
+                        await widget.onEdit(currentTx);
+                        if (mounted) setState(() => _refreshData());
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    _buildActionButton(
+                      icon: Icons.delete,
+                      label: '删除交易',
+                      color: Colors.red,
+                      onPressed: () => _showDeleteDialog(context),
+                    ),
+                  ],
                 ],
               ),
             ),

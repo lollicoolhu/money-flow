@@ -20,6 +20,9 @@ class BackupService {
     required List<Account> accounts,
     required List<Transaction> transactions,
     String? username,
+    List<String>? expenseCategories,
+    List<String>? incomeCategories,
+    List<String>? accountColors,
   }) {
     return {
       'version': '1.0.0',
@@ -29,6 +32,9 @@ class BackupService {
       'data': {
         'accounts': accounts.map((a) => a.toJson()).toList(),
         'transactions': transactions.map((t) => t.toJson()).toList(),
+        'expenseCategories': expenseCategories,
+        'incomeCategories': incomeCategories,
+        'accountColors': accountColors,
       },
       'statistics': {
         'accountCount': accounts.length,
@@ -51,6 +57,21 @@ class BackupService {
           .map((t) => Transaction.fromJson(t as Map<String, dynamic>))
           .toList();
 
+      // 解析自定义设置
+      List<String>? expenseCategories;
+      List<String>? incomeCategories;
+      List<String>? accountColors;
+      
+      if (data['expenseCategories'] != null) {
+        expenseCategories = List<String>.from(data['expenseCategories']);
+      }
+      if (data['incomeCategories'] != null) {
+        incomeCategories = List<String>.from(data['incomeCategories']);
+      }
+      if (data['accountColors'] != null) {
+        accountColors = List<String>.from(data['accountColors']);
+      }
+
       return BackupData(
         version: json['version'] as String? ?? '1.0.0',
         appName: json['appName'] as String? ?? 'MoneyFlow',
@@ -59,6 +80,9 @@ class BackupService {
         accounts: accounts,
         transactions: transactions,
         statistics: json['statistics'] as Map<String, dynamic>?,
+        expenseCategories: expenseCategories,
+        incomeCategories: incomeCategories,
+        accountColors: accountColors,
       );
     } catch (e) {
       throw BackupException('备份文件格式错误: $e');
@@ -70,12 +94,18 @@ class BackupService {
     required List<Account> accounts,
     required List<Transaction> transactions,
     String? username,
+    List<String>? expenseCategories,
+    List<String>? incomeCategories,
+    List<String>? accountColors,
   }) async {
     try {
       final backupData = createBackupData(
         accounts: accounts,
         transactions: transactions,
         username: username,
+        expenseCategories: expenseCategories,
+        incomeCategories: incomeCategories,
+        accountColors: accountColors,
       );
 
       final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
@@ -267,6 +297,9 @@ class BackupData {
   final List<Account> accounts;
   final List<Transaction> transactions;
   final Map<String, dynamic>? statistics;
+  final List<String>? expenseCategories;
+  final List<String>? incomeCategories;
+  final List<String>? accountColors;
 
   BackupData({
     required this.version,
@@ -276,6 +309,9 @@ class BackupData {
     required this.accounts,
     required this.transactions,
     this.statistics,
+    this.expenseCategories,
+    this.incomeCategories,
+    this.accountColors,
   });
 
   /// 获取统计信息

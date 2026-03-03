@@ -5,7 +5,6 @@ import '../providers/app_provider.dart';
 import '../models/account.dart';
 import '../constants.dart';
 import '../utils/responsive.dart';
-import '../services/settings_service.dart';
 import '../utils/amount_formatter.dart';
 
 const _uuid = Uuid();
@@ -607,13 +606,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  void _showAccountDialog(BuildContext context, {Account? account}) async {
-    // 加载自定义颜色
-    final accountColors = await SettingsService.getAccountColors();
+  void _showAccountDialog(BuildContext context, {Account? account}) {
+    final provider = context.read<AppProvider>();
+    // 使用 AppProvider 中的颜色
+    final accountColors = List<String>.from(provider.accountColors);
     
     final nameController = TextEditingController(text: account?.name ?? '');
     String selectedType = account?.type ?? AppConstants.accountTypes[0];
-    String selectedColor = account?.color ?? accountColors[0];
+    String selectedColor = account?.color ?? (accountColors.isNotEmpty ? accountColors[0] : '#3B82F6');
     
     // 确保选中的颜色在列表中
     if (account != null && !accountColors.contains(selectedColor)) {
@@ -624,8 +624,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
       text: account?.balance.toString() ?? '0',
     );
 
-    if (!context.mounted) return;
-    
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
