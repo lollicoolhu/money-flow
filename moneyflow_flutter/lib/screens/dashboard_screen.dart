@@ -14,11 +14,14 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   bool _isBarChart = true;
   late int _selectedYear;
+  late int _selectedMonth;
 
   @override
   void initState() {
     super.initState();
-    _selectedYear = DateTime.now().year;
+    final now = DateTime.now();
+    _selectedYear = now.year;
+    _selectedMonth = now.month;
   }
 
   @override
@@ -33,14 +36,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final yearExpenses = yearlyData.fold<double>(0, (sum, d) => sum + d['expense']);
     final yearNetIncome = yearIncome - yearExpenses;
 
-    // 计算当月收支
-    final now = DateTime.now();
-    final monthStart = DateTime(now.year, now.month, 1);
+    // 计算选定月份收支
+    final monthStart = DateTime(_selectedYear, _selectedMonth, 1);
+    final monthEnd = DateTime(_selectedYear, _selectedMonth + 1, 0, 23, 59, 59);
     final monthIncome = transactions
-        .where((t) => t.type == TransactionType.income && t.date.isAfter(monthStart))
+        .where((t) => t.type == TransactionType.income && 
+            !t.date.isBefore(monthStart) && !t.date.isAfter(monthEnd))
         .fold<double>(0, (sum, t) => sum + t.amount);
     final monthExpenses = transactions
-        .where((t) => t.type == TransactionType.expense && t.date.isAfter(monthStart))
+        .where((t) => t.type == TransactionType.expense && 
+            !t.date.isBefore(monthStart) && !t.date.isAfter(monthEnd))
         .fold<double>(0, (sum, t) => sum + t.amount);
     final monthNetIncome = monthIncome - monthExpenses;
 
@@ -55,11 +60,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _buildYearSummaryCard(yearIncome, yearExpenses, yearNetIncome, isDark),
         const SizedBox(height: 16),
 
-        // 本月收支统计卡片（仅当选择当前年份时显示）
-        if (_selectedYear == now.year)
-          _buildMonthSummaryCard(monthIncome, monthExpenses, monthNetIncome, isDark),
-        if (_selectedYear == now.year)
-          const SizedBox(height: 24),
+        // 月份收支统计卡片（可切换月份）
+        _buildMonthSummaryCard(monthIncome, monthExpenses, monthNetIncome, isDark),
+        const SizedBox(height: 24),
 
         // 月度收支趋势图（1-12月）
         _buildMonthlyTrendChart(yearlyData, isDark),
@@ -78,7 +81,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // 年份选择器
   Widget _buildYearSelector(bool isDark) {
     final currentYear = DateTime.now().year;
-    final years = List.generate(5, (i) => currentYear - i);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -102,26 +104,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ? () => setState(() => _selectedYear--)
                 : null,
           ),
-          const SizedBox(width: 8),
-          DropdownButton<int>(
-            value: _selectedYear,
-            underline: const SizedBox(),
-            items: years.map((year) => DropdownMenuItem(
-              value: year,
+          GestureDetector(
+            onTap: () => _showYearPicker(isDark),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: Text(
-                '$year年',
+                '$_selectedYear年',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                   color: isDark ? Colors.white : Colors.black,
                 ),
               ),
-            )).toList(),
-            onChanged: (year) {
-              if (year != null) setState(() => _selectedYear = year);
-            },
+            ),
           ),
-          const SizedBox(width: 8),
           IconButton(
             icon: const Icon(Icons.chevron_right),
             onPressed: _selectedYear < currentYear
@@ -129,6 +129,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 : null,
           ),
         ],
+      ),
+    );
+  }
+
+  void _showYearPicker(bool isDark) {
+    final currentYear = DateTime.now().year;
+    final years = List.generate(10, (i) => currentYear - i);
+    
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '选择年份',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : Colors.black,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: years.map((year) => GestureDetector(
+                onTap: () {
+                  setState(() => _selectedYear = year);
+                  Navigator.pop(context);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: year == _selectedYear
+                        ? Theme.of(context).primaryColor
+                        : (isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$year年',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: year == _selectedYear ? FontWeight.bold : FontWeight.normal,
+                      color: year == _selectedYear
+                          ? Colors.white
+                          : (isDark ? Colors.white : Colors.black),
+                    ),
+                  ),
+                ),
+              )).toList(),
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -189,10 +249,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  // 本月收支统计卡片
+  // 月份收支统计卡片（可切换月份）
   Widget _buildMonthSummaryCard(double income, double expenses, double netIncome, bool isDark) {
     final isPositive = netIncome >= 0;
     final now = DateTime.now();
+    final isCurrentMonth = _selectedYear == now.year && _selectedMonth == now.month;
     
     return Container(
       padding: const EdgeInsets.all(20),
@@ -214,32 +275,75 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // 月份选择器
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${now.month}月收支',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black,
-                ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () {
+                      setState(() {
+                        if (_selectedMonth > 1) {
+                          _selectedMonth--;
+                        } else {
+                          _selectedMonth = 12;
+                          _selectedYear--;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () => _showMonthPicker(isDark),
+                    child: Text(
+                      '$_selectedMonth月收支',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : Colors.black,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: (_selectedYear < now.year || _selectedMonth < now.month)
+                        ? () {
+                            setState(() {
+                              if (_selectedMonth < 12) {
+                                _selectedMonth++;
+                              } else {
+                                _selectedMonth = 1;
+                                _selectedYear++;
+                              }
+                            });
+                          }
+                        : null,
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  '本月',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.blue.shade700,
+              if (isCurrentMonth)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    '本月',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.blue.shade700,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -265,6 +369,75 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  void _showMonthPicker(bool isDark) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '选择月份',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : Colors.black,
+              ),
+            ),
+            const SizedBox(height: 16),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                childAspectRatio: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: 12,
+              itemBuilder: (context, index) {
+                final month = index + 1;
+                final isSelected = month == _selectedMonth;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() => _selectedMonth = month);
+                    Navigator.pop(context);
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Theme.of(context).primaryColor
+                          : (isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Center(
+                      child: Text(
+                        '$month月',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          color: isSelected
+                              ? Colors.white
+                              : (isDark ? Colors.white : Colors.black),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
