@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../providers/app_provider.dart';
 import '../models/transaction_type.dart';
+import '../utils/amount_formatter.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -440,7 +441,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 
   Widget _buildStatItem(String label, double value, Color color, bool isDark, {bool showSign = false}) {
-    final displayValue = showSign && value >= 0 ? '+¥${value.toStringAsFixed(2)}' : '¥${value.toStringAsFixed(2)}';
+    final provider = context.read<AppProvider>();
+    final displayValue = provider.hideAmounts 
+        ? '****' 
+        : (showSign && value >= 0 ? '+¥${value.toStringAsFixed(2)}' : '¥${value.toStringAsFixed(2)}');
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

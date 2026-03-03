@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../services/pin_service.dart';
 import '../services/biometric_service.dart';
+import '../utils/amount_formatter.dart';
 import 'backup_screen.dart';
 import 'pin_screen.dart';
+import 'settings_screen.dart';
 
 class MoreScreen extends StatefulWidget {
   const MoreScreen({super.key});
@@ -70,6 +72,22 @@ class _MoreScreenState extends State<MoreScreen> {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const BackupScreen()),
+          ),
+          isDark: isDark,
+        ),
+        const SizedBox(height: 24),
+
+        // 个性化设置
+        _buildSectionTitle('个性化', isDark),
+        const SizedBox(height: 12),
+        _buildMenuItem(
+          context,
+          icon: Icons.tune,
+          title: '自定义设置',
+          subtitle: '管理收支类别和账户颜色',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SettingsScreen()),
           ),
           isDark: isDark,
         ),
@@ -358,7 +376,7 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           const SizedBox(height: 24),
           Text(
-            '¥${totalBalance.toStringAsFixed(2)}',
+            formatAmount(context, totalBalance),
             style: const TextStyle(
               fontSize: 36,
               fontWeight: FontWeight.bold,

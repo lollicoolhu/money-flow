@@ -15,12 +15,19 @@ class AppProvider with ChangeNotifier {
   List<Transaction> _transactions = [];
   bool _isDataLoaded = false;
   String _dbStatus = 'connected';
+  bool _hideAmounts = false;
 
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
   List<Transaction> get transactions => _transactions;
   bool get isDataLoaded => _isDataLoaded;
   String get dbStatus => _dbStatus;
+  bool get hideAmounts => _hideAmounts;
+
+  void toggleHideAmounts() {
+    _hideAmounts = !_hideAmounts;
+    notifyListeners();
+  }
 
   /// 初始化并尝试自动登录
   Future<bool> tryAutoLogin() async {

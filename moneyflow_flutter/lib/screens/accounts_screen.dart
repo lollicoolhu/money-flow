@@ -5,6 +5,8 @@ import '../providers/app_provider.dart';
 import '../models/account.dart';
 import '../constants.dart';
 import '../utils/responsive.dart';
+import '../services/settings_service.dart';
+import '../utils/amount_formatter.dart';
 
 const _uuid = Uuid();
 
@@ -278,7 +280,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '¥${account.balance.toStringAsFixed(2)}',
+                            formatAmount(context, account.balance),
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -291,7 +293,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             Row(
                               children: [
                                 Text(
-                                  '记录: ¥${account.recordedBalance!.toStringAsFixed(2)}',
+                                  '记录: ${formatAmount(context, account.recordedBalance!)}',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: Colors.amber.shade700,
@@ -300,7 +302,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '差额: ${diff > 0 ? '+' : ''}¥${diff.toStringAsFixed(2)}',
+                                  '差额: ${formatAmount(context, diff, showSign: true)}',
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
@@ -605,14 +607,25 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  void _showAccountDialog(BuildContext context, {Account? account}) {
+  void _showAccountDialog(BuildContext context, {Account? account}) async {
+    // 加载自定义颜色
+    final accountColors = await SettingsService.getAccountColors();
+    
     final nameController = TextEditingController(text: account?.name ?? '');
     String selectedType = account?.type ?? AppConstants.accountTypes[0];
-    String selectedColor = account?.color ?? AppConstants.colors[0];
+    String selectedColor = account?.color ?? accountColors[0];
+    
+    // 确保选中的颜色在列表中
+    if (account != null && !accountColors.contains(selectedColor)) {
+      accountColors.add(selectedColor);
+    }
+    
     final balanceController = TextEditingController(
       text: account?.balance.toString() ?? '0',
     );
 
+    if (!context.mounted) return;
+    
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -651,7 +664,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
-                  children: AppConstants.colors.map((color) {
+                  children: accountColors.map((color) {
                     return GestureDetector(
                       onTap: () => setState(() => selectedColor = color),
                       child: Container(

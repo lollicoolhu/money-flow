@@ -427,6 +427,34 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const Spacer(),
+              // 隐藏金额开关
+              Tooltip(
+                message: provider.hideAmounts ? '显示金额' : '隐藏金额',
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => provider.toggleHideAmounts(),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: provider.hideAmounts
+                            ? Colors.purple.withOpacity(isDark ? 0.2 : 0.1)
+                            : Colors.grey.withOpacity(isDark ? 0.2 : 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        provider.hideAmounts ? Icons.visibility_off : Icons.visibility,
+                        size: 18,
+                        color: provider.hideAmounts
+                            ? Colors.purple.shade700
+                            : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               // 手动同步按钮（仅服务器模式显示）
               if (!DatabaseService.isMock) ...[
                 Tooltip(
@@ -549,6 +577,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       actions: [
+        // 隐藏金额开关
+        IconButton(
+          icon: Icon(
+            provider.hideAmounts ? Icons.visibility_off : Icons.visibility,
+            color: provider.hideAmounts ? Colors.purple : null,
+          ),
+          tooltip: provider.hideAmounts ? '显示金额' : '隐藏金额',
+          onPressed: () => provider.toggleHideAmounts(),
+        ),
         // 手动同步按钮（仅服务器模式显示）
         if (!DatabaseService.isMock)
           IconButton(

@@ -7,6 +7,8 @@ import '../models/transaction.dart';
 import '../models/transaction_type.dart';
 import '../constants.dart';
 import '../utils/responsive.dart';
+import '../services/settings_service.dart';
+import '../utils/amount_formatter.dart';
 
 const _uuid = Uuid();
 
@@ -1018,9 +1020,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  void _showTransactionDialog(BuildContext context, {Transaction? transaction}) {
+  void _showTransactionDialog(BuildContext context, {Transaction? transaction}) async {
     final provider = context.read<AppProvider>();
     final accounts = provider.accounts;
+    
+    // 加载自定义类别
+    final expenseCategories = await SettingsService.getExpenseCategories();
+    final incomeCategories = await SettingsService.getIncomeCategories();
     
     TransactionType selectedType = transaction?.type ?? TransactionType.expense;
     String selectedAccountId = transaction?.accountId ?? accounts[0].id;
@@ -1028,13 +1034,27 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final amountController = TextEditingController(
       text: transaction?.amount.toString() ?? '',
     );
+    
+    // 确保选中的类别在列表中
     String selectedCategory = transaction?.category ?? 
         (selectedType == TransactionType.income 
-            ? AppConstants.categories['INCOME']![0]
-            : AppConstants.categories['EXPENSE']![0]);
+            ? incomeCategories[0]
+            : expenseCategories[0]);
+    
+    // 如果编辑时类别不在列表中，添加到列表
+    if (transaction != null && selectedType == TransactionType.income && 
+        !incomeCategories.contains(selectedCategory)) {
+      incomeCategories.add(selectedCategory);
+    } else if (transaction != null && selectedType == TransactionType.expense && 
+        !expenseCategories.contains(selectedCategory)) {
+      expenseCategories.add(selectedCategory);
+    }
+    
     DateTime selectedDate = transaction?.date ?? DateTime.now();
     final noteController = TextEditingController(text: transaction?.note ?? '');
 
+    if (!context.mounted) return;
+    
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -1056,8 +1076,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     setState(() {
                       selectedType = newSelection.first;
                       selectedCategory = selectedType == TransactionType.income
-                          ? AppConstants.categories['INCOME']![0]
-                          : AppConstants.categories['EXPENSE']![0];
+                          ? incomeCategories[0]
+                          : expenseCategories[0];
                     });
                   },
                 ),
@@ -1101,8 +1121,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     value: selectedCategory,
                     decoration: const InputDecoration(labelText: '分类'),
                     items: (selectedType == TransactionType.income
-                            ? AppConstants.categories['INCOME']!
-                            : AppConstants.categories['EXPENSE']!)
+                            ? incomeCategories
+                            : expenseCategories)
                         .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
                         .toList(),
                     onChanged: (value) => setState(() => selectedCategory = value!),
