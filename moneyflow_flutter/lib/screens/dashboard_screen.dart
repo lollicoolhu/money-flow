@@ -64,12 +64,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _buildMonthSummaryCard(monthIncome, monthExpenses, monthNetIncome, isDark),
         const SizedBox(height: 24),
 
-        // 月度收支趋势图（1-12月）
+        // 月度收支趋势图（1-12月，含净收入）
         _buildMonthlyTrendChart(yearlyData, isDark),
-        const SizedBox(height: 24),
-
-        // 月度净收入趋势
-        _buildMonthlyNetIncomeTrend(yearlyData, isDark),
         const SizedBox(height: 24),
 
         // 支出分类图
@@ -529,9 +525,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Row(
                 children: [
                   _buildLegend('收入', Colors.green, isDark),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   _buildLegend('支出', Colors.red, isDark),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
+                  _buildLegend('净收入', Colors.blue, isDark),
+                  const SizedBox(width: 12),
                   IconButton(
                     icon: Icon(_isBarChart ? Icons.show_chart : Icons.bar_chart),
                     onPressed: () => setState(() => _isBarChart = !_isBarChart),
@@ -557,19 +555,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildBarChart(List<Map<String, dynamic>> data, bool isDark) {
     if (data.isEmpty) return const Center(child: Text('暂无数据'));
     
+    // 计算包含净收入的最大值
+    double maxVal = 0;
+    double minVal = 0;
+    for (var item in data) {
+      final income = item['income'] as double;
+      final expense = item['expense'] as double;
+      final netIncome = income - expense;
+      if (income > maxVal) maxVal = income;
+      if (expense > maxVal) maxVal = expense;
+      if (netIncome > maxVal) maxVal = netIncome;
+      if (netIncome < minVal) minVal = netIncome;
+    }
+    final chartMaxY = maxVal * 1.2;
+    final chartMinY = minVal < 0 ? minVal * 1.2 : 0.0;
+    
     return BarChart(
       BarChartData(
         alignment: BarChartAlignment.spaceAround,
-        maxY: _getMaxY(data) * 1.2,
+        maxY: chartMaxY,
+        minY: chartMinY,
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             tooltipBgColor: isDark ? Colors.grey.shade800 : Colors.white,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final month = data[groupIndex]['month'];
+              final labels = ['收入', '支出', '净收入'];
               final value = rod.toY;
-              final label = rodIndex == 0 ? '收入' : '支出';
               return BarTooltipItem(
-                '${month}月\n$label: ¥${value.toStringAsFixed(0)}',
+                '${month}月\n${labels[rodIndex]}: ${value >= 0 ? '' : ''}¥${value.toStringAsFixed(0)}',
                 TextStyle(
                   color: isDark ? Colors.white : Colors.black,
                   fontWeight: FontWeight.bold,
@@ -628,20 +642,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         borderData: FlBorderData(show: false),
         barGroups: data.asMap().entries.map((entry) {
+          final netIncome = (entry.value['income'] as double) - (entry.value['expense'] as double);
           return BarChartGroupData(
             x: entry.key,
             barRods: [
               BarChartRodData(
                 toY: entry.value['income'],
                 color: Colors.green,
-                width: 8,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                width: 6,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
               ),
               BarChartRodData(
                 toY: entry.value['expense'],
                 color: Colors.red,
-                width: 8,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                width: 6,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+              ),
+              BarChartRodData(
+                toY: netIncome,
+                color: Colors.blue,
+                width: 6,
+                borderRadius: netIncome >= 0
+                    ? const BorderRadius.vertical(top: Radius.circular(3))
+                    : const BorderRadius.vertical(bottom: Radius.circular(3)),
               ),
             ],
           );
@@ -654,18 +677,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildLineChart(List<Map<String, dynamic>> data, bool isDark) {
     if (data.isEmpty) return const Center(child: Text('暂无数据'));
     
+    // 计算包含净收入的最大最小值
+    double maxVal = 0;
+    double minVal = 0;
+    for (var item in data) {
+      final income = item['income'] as double;
+      final expense = item['expense'] as double;
+      final netIncome = income - expense;
+      if (income > maxVal) maxVal = income;
+      if (expense > maxVal) maxVal = expense;
+      if (netIncome > maxVal) maxVal = netIncome;
+      if (netIncome < minVal) minVal = netIncome;
+    }
+    final chartMaxY = maxVal * 1.2;
+    final chartMinY = minVal < 0 ? minVal * 1.2 : 0.0;
+    
     return LineChart(
       LineChartData(
-        maxY: _getMaxY(data) * 1.2,
+        maxY: chartMaxY,
+        minY: chartMinY,
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
             tooltipBgColor: isDark ? Colors.grey.shade800 : Colors.white,
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 final month = data[spot.x.toInt()]['month'];
-                final label = spot.barIndex == 0 ? '收入' : '支出';
+                final labels = ['收入', '支出', '净收入'];
                 return LineTooltipItem(
-                  '${month}月\n$label: ¥${spot.y.toStringAsFixed(0)}',
+                  '${month}月\n${labels[spot.barIndex]}: ¥${spot.y.toStringAsFixed(0)}',
                   TextStyle(
                     color: spot.bar.color,
                     fontWeight: FontWeight.bold,
@@ -751,205 +790,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
               color: Colors.red.withOpacity(0.1),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  double _getMaxY(List<Map<String, dynamic>> data) {
-    double max = 0;
-    for (var item in data) {
-      if (item['income'] > max) max = item['income'];
-      if (item['expense'] > max) max = item['expense'];
-    }
-    return max > 0 ? max : 1000;
-  }
-
-
-  // 月度净收入趋势
-  Widget _buildMonthlyNetIncomeTrend(List<Map<String, dynamic>> monthlyData, bool isDark) {
-    final monthlyNetIncome = monthlyData.map((data) => {
-      'month': data['month'],
-      'netIncome': (data['income'] as double) - (data['expense'] as double),
-    }).toList();
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+          LineChartBarData(
+            spots: data.asMap().entries.map((e) => 
+              FlSpot(e.key.toDouble(), (e.value['income'] as double) - (e.value['expense'] as double))
+            ).toList(),
+            isCurved: true,
+            color: Colors.blue,
+            barWidth: 3,
+            dotData: const FlDotData(show: true),
+            belowBarData: BarAreaData(
+              show: true,
+              color: Colors.blue.withOpacity(0.1),
+            ),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$_selectedYear年月度净收入',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : Colors.black,
-            ),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 200,
-            child: _buildNetIncomeChart(monthlyNetIncome, isDark),
-          ),
-          const SizedBox(height: 16),
-          _buildMonthlyNetIncomeList(monthlyNetIncome, isDark),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNetIncomeChart(List<Map<String, dynamic>> data, bool isDark) {
-    if (data.isEmpty) return const Center(child: Text('暂无数据'));
-    
-    final maxY = data.map((d) => (d['netIncome'] as double).abs()).fold<double>(0, (a, b) => a > b ? a : b);
-    final double chartMaxY = maxY > 0 ? maxY * 1.3 : 1000.0;
-    
-    return BarChart(
-      BarChartData(
-        alignment: BarChartAlignment.spaceAround,
-        maxY: chartMaxY,
-        minY: -chartMaxY,
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            tooltipBgColor: isDark ? Colors.grey.shade800 : Colors.white,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) {
-              final month = data[groupIndex]['month'];
-              final value = data[groupIndex]['netIncome'] as double;
-              return BarTooltipItem(
-                '${month}月\n${value >= 0 ? '+' : ''}¥${value.toStringAsFixed(0)}',
-                TextStyle(
-                  color: value >= 0 ? Colors.green : Colors.red,
-                  fontWeight: FontWeight.bold,
-                ),
-              );
-            },
-          ),
-        ),
-        titlesData: FlTitlesData(
-          show: true,
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              getTitlesWidget: (value, meta) {
-                if (value.toInt() >= 0 && value.toInt() < data.length) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      '${data[value.toInt()]['month']}',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                      ),
-                    ),
-                  );
-                }
-                return const Text('');
-              },
-            ),
-          ),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 45,
-              getTitlesWidget: (value, meta) {
-                return Text(
-                  '${(value / 1000).toStringAsFixed(0)}k',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                  ),
-                );
-              },
-            ),
-          ),
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        ),
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          getDrawingHorizontalLine: (value) => FlLine(
-            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-            strokeWidth: 1,
-          ),
-        ),
-        borderData: FlBorderData(show: false),
-        barGroups: data.asMap().entries.map((entry) {
-          final netIncome = entry.value['netIncome'] as double;
-          return BarChartGroupData(
-            x: entry.key,
-            barRods: [
-              BarChartRodData(
-                toY: netIncome,
-                color: netIncome >= 0 ? Colors.green : Colors.red,
-                width: 12,
-                borderRadius: netIncome >= 0
-                    ? const BorderRadius.vertical(top: Radius.circular(4))
-                    : const BorderRadius.vertical(bottom: Radius.circular(4)),
-              ),
-            ],
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-
-  Widget _buildMonthlyNetIncomeList(List<Map<String, dynamic>> data, bool isDark) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: data.map((item) {
-        final netIncome = item['netIncome'] as double;
-        final isPositive = netIncome >= 0;
-        final month = item['month'] as int;
-        
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: isPositive 
-                ? Colors.green.withOpacity(0.1) 
-                : Colors.red.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isPositive 
-                  ? Colors.green.withOpacity(0.3) 
-                  : Colors.red.withOpacity(0.3),
-            ),
-          ),
-          child: Column(
-            children: [
-              Text(
-                '$month月',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${isPositive ? '+' : ''}¥${netIncome.toStringAsFixed(0)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: isPositive ? Colors.green : Colors.red,
-                ),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
     );
   }
 
