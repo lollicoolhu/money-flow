@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../providers/app_provider.dart';
 import '../services/pin_service.dart';
 import '../services/biometric_service.dart';
+import '../services/update_service.dart';
 import '../utils/amount_formatter.dart';
 import 'backup_screen.dart';
 import 'pin_screen.dart';
@@ -20,11 +22,15 @@ class _MoreScreenState extends State<MoreScreen> {
   bool _pinEnabled = false;
   bool _biometricEnabled = false;
   bool _biometricAvailable = false;
+  String _currentVersion = '';
+  UpdateInfo? _updateInfo;
+  bool _checkingUpdate = false;
 
   @override
   void initState() {
     super.initState();
     _loadSettings();
+    _loadVersionInfo();
   }
 
   Future<void> _loadSettings() async {
@@ -38,6 +44,103 @@ class _MoreScreenState extends State<MoreScreen> {
         _biometricEnabled = biometricEnabled;
         _biometricAvailable = biometricAvailable;
       });
+    }
+  }
+
+  Future<void> _loadVersionInfo() async {
+    final version = await UpdateService.getCurrentVersion();
+    if (mounted) {
+      setState(() => _currentVersion = version);
+    }
+    // 自动检查更新
+    _checkForUpdate();
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (_checkingUpdate) return;
+    
+    setState(() => _checkingUpdate = true);
+    
+    try {
+      final updateInfo = await UpdateService.checkForUpdate();
+      if (mounted) {
+        setState(() {
+          _updateInfo = updateInfo;
+          _checkingUpdate = false;
+        });
+        
+        // 如果有更新，显示提示
+        if (updateInfo != null) {
+          _showUpdateDialog(updateInfo);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _checkingUpdate = false);
+      }
+    }
+  }
+
+  void _showUpdateDialog(UpdateInfo info) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.system_update, color: Colors.blue.shade600),
+            const SizedBox(width: 8),
+            const Text('发现新版本'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('最新版本: ${info.version}'),
+            Text('当前版本: $_currentVersion'),
+            if (info.releaseNotes != null && info.releaseNotes!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text('更新内容:', style: TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Container(
+                constraints: const BoxConstraints(maxHeight: 150),
+                child: SingleChildScrollView(
+                  child: Text(info.releaseNotes!, style: const TextStyle(fontSize: 13)),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('稍后'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _openDownloadUrl(info);
+            },
+            child: const Text('立即更新'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openDownloadUrl(UpdateInfo info) async {
+    final url = info.downloadUrl ?? info.releaseUrl;
+    if (url != null) {
+      final uri = Uri.parse(url);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('无法打开下载链接')),
+          );
+        }
+      }
     }
   }
 
@@ -92,6 +195,12 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           isDark: isDark,
         ),
+        const SizedBox(height: 24),
+
+        // 关于
+        _buildSectionTitle('关于', isDark),
+        const SizedBox(height: 12),
+        _buildVersionCard(isDark),
         const SizedBox(height: 24),
 
         // 退出登录
@@ -263,6 +372,42 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Future<void> _handleBiometricToggle(bool value) async {
+    if (value) {
+      // 开启前先检测设备是否支持
+      final isSupported = await BiometricService.isDeviceSupported();
+      final canCheck = await BiometricService.canCheckBiometrics();
+      final availableBiometrics = await BiometricService.getAvailableBiometrics();
+      
+      if (!isSupported || !canCheck || availableBiometrics.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('当前设备不支持生物识别或未设置生物识别'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        }
+        return;
+      }
+      
+      // 尝试进行一次生物识别验证
+      final authenticated = await BiometricService.authenticate(
+        reason: '验证以启用生物识别登录',
+      );
+      
+      if (!authenticated) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('生物识别验证失败'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+    }
+    
     await PinService.setBiometricEnabled(value);
     await _loadSettings();
     if (mounted) {
@@ -466,6 +611,145 @@ class _MoreScreenState extends State<MoreScreen> {
         fontSize: 14,
         fontWeight: FontWeight.bold,
         color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+      ),
+    );
+  }
+
+  Widget _buildVersionCard(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey.shade900 : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // 版本信息
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.purple.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.info_outline, color: Colors.purple, size: 24),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'MoneyFlow',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.white : Colors.black,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '版本 $_currentVersion · ${UpdateService.getPlatformName()}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_updateInfo != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.red,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      '有更新',
+                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+          // 检查更新按钮
+          InkWell(
+            onTap: _checkingUpdate ? null : () async {
+              setState(() => _checkingUpdate = true);
+              final info = await UpdateService.checkForUpdate();
+              if (mounted) {
+                setState(() {
+                  _updateInfo = info;
+                  _checkingUpdate = false;
+                });
+                if (info != null) {
+                  _showUpdateDialog(info);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('已是最新版本')),
+                  );
+                }
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: _checkingUpdate
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.system_update, color: Colors.green, size: 24),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      _checkingUpdate ? '正在检查...' : '检查更新',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : Colors.black,
+                      ),
+                    ),
+                  ),
+                  if (_updateInfo != null)
+                    Text(
+                      '新版本 ${_updateInfo!.version}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.green.shade600,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.chevron_right,
+                      color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
