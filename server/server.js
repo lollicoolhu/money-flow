@@ -90,7 +90,16 @@ async function start() {
   // 注册用户
   app.post('/api/auth/register', async (req, res) => {
     try {
-      await db.collection('users').insertOne(req.body);
+      const { username } = req.body;
+      // 检查用户是否已存在
+      const existingUser = await db.collection('users').findOne({ username });
+      if (existingUser) {
+        return res.status(400).json({ success: false, message: '用户名已存在' });
+      }
+      await db.collection('users').insertOne({
+        ...req.body,
+        createdAt: new Date()
+      });
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
@@ -156,6 +165,74 @@ async function start() {
       res.status(500).json({ success: false, message: error.message });
     }
   });
+
+  // ==================== 管理员 API ====================
+  
+  // 获取所有用户
+  app.get('/api/admin/users', async (req, res) => {
+    try {
+      const users = await db.collection('users').find({}).toArray();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // 获取所有 vault 数据
+  app.get('/api/admin/vaults', async (req, res) => {
+    try {
+      const vaults = await db.collection('vaults').find({}).toArray();
+      res.json(vaults);
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // 清理重复用户（保留最早的一条）
+  app.post('/api/admin/cleanup-duplicates', async (req, res) => {
+    try {
+      const users = await db.collection('users').find({}).toArray();
+      const userMap = new Map();
+      const duplicateIds = [];
+      
+      // 按用户名分组，保留最早的记录
+      for (const user of users) {
+        if (userMap.has(user.username)) {
+          // 比较创建时间，保留较早的
+          const existing = userMap.get(user.username);
+          const existingTime = existing.createdAt ? new Date(existing.createdAt).getTime() : 0;
+          const currentTime = user.createdAt ? new Date(user.createdAt).getTime() : 0;
+          
+          if (currentTime < existingTime && currentTime > 0) {
+            // 当前记录更早，删除之前的
+            duplicateIds.push(existing._id);
+            userMap.set(user.username, user);
+          } else {
+            // 之前的记录更早，删除当前的
+            duplicateIds.push(user._id);
+          }
+        } else {
+          userMap.set(user.username, user);
+        }
+      }
+      
+      // 删除重复记录
+      if (duplicateIds.length > 0) {
+        await db.collection('users').deleteMany({ _id: { $in: duplicateIds } });
+      }
+      
+      res.json({ 
+        success: true, 
+        message: `清理了 ${duplicateIds.length} 条重复记录`,
+        deletedCount: duplicateIds.length
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // 托管管理后台静态文件
+  app.use('/admin', express.static('../admin'));
 
   // 启动服务器
   const PORT = process.env.PORT || 2096;

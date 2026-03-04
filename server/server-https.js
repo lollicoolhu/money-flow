@@ -187,6 +187,31 @@ async function start() {
     }
   });
 
+  // ==================== 管理员 API ====================
+  
+  // 获取所有用户
+  app.get('/api/admin/users', async (req, res) => {
+    try {
+      const users = await db.collection('users').find({}).toArray();
+      res.json(users);
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // 获取所有 vault 数据
+  app.get('/api/admin/vaults', async (req, res) => {
+    try {
+      const vaults = await db.collection('vaults').find({}).toArray();
+      res.json(vaults);
+    } catch (error) {
+      res.status(500).json({ success: false, message: error.message });
+    }
+  });
+
+  // 托管管理后台静态文件
+  app.use('/admin', express.static('../admin'));
+
   // 检查必需的环境变量
   const requiredEnvVars = ['SSL_KEY_PATH', 'SSL_CERT_PATH', 'HTTPS_PORT', 'MONGODB_URI', 'MONGODB_DB_NAME'];
   const missingVars = requiredEnvVars.filter(varName => !process.env[varName]);

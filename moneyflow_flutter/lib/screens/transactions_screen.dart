@@ -22,6 +22,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   String _filterType = 'all';
   // 记录展开的月份，默认展开当前月份
   late Set<String> _expandedMonths;
+  // 记录展开的系统交易组（按月份+日期）
+  final Set<String> _expandedSystemGroups = {};
 
   @override
   void initState() {
@@ -260,7 +262,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
             // 展开的交易列表
             if (isExpanded)
-              _buildDesktopTable(monthTransactions, accounts),
+              _buildDesktopTableWithSystemGroups(monthTransactions, accounts),
             // 分隔线
             if (index < groupedTransactions.length - 1)
               Divider(
@@ -319,12 +321,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       size: 20,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      DateFormat('yyyy年MM月').format(monthDate),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                    Flexible(
+                      child: Text(
+                        DateFormat('yyyy年MM月').format(monthDate),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -337,19 +342,29 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ),
                     if (showStats) ...[
                       const Spacer(),
-                      Text(
-                        '收入 ¥${stats['income']!.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.green.shade300 : Colors.green.shade700,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '支出 ¥${stats['expense']!.toStringAsFixed(0)}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '收 ¥${stats['income']!.toStringAsFixed(0)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '支 ¥${stats['expense']!.toStringAsFixed(0)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -372,32 +387,205 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     );
   }
 
-  // 构建交易列表（简化版，不折叠系统交易）
+  // 构建交易列表（带系统交易折叠）
   List<Widget> _buildTransactionListWithSystemGroups(
     List<Map<String, dynamic>> transactionsWithSnapshots,
     List accounts,
     dynamic provider,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final widgets = <Widget>[];
+    
+    // 检查是否为系统交易
+    bool isSystemTx(dynamic tx) {
+      return tx.category == '余额同步' || tx.category == '坏账/差额调整';
+    }
+    
+    // 获取日期键
+    String getDateKey(DateTime date) {
+      return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    }
+    
+    // 第一遍：按日期分组系统交易
+    final systemTxByDate = <String, List<Map<String, dynamic>>>{};
+    for (final txData in transactionsWithSnapshots) {
+      final tx = txData['transaction'];
+      if (isSystemTx(tx)) {
+        final dateKey = getDateKey(tx.date);
+        systemTxByDate.putIfAbsent(dateKey, () => []);
+        systemTxByDate[dateKey]!.add(txData);
+      }
+    }
+    
+    // 第二遍：构建 widget 列表
+    final processedDates = <String>{};
     
     for (final txData in transactionsWithSnapshots) {
       final tx = txData['transaction'];
-      final account = accounts.cast<dynamic>().firstWhere(
-        (a) => a.id == tx.accountId,
-        orElse: () => null,
-      );
-      if (account != null) {
-        final toAccount = tx.toAccountId != null 
-            ? accounts.cast<dynamic>().firstWhere(
-                (a) => a.id == tx.toAccountId,
-                orElse: () => null,
-              )
-            : null;
-        widgets.add(_buildMobileTransactionCard(tx, account, toAccount, txData['snapshot'], provider));
+      
+      if (isSystemTx(tx)) {
+        final dateKey = getDateKey(tx.date);
+        // 如果这个日期的系统交易还没处理过
+        if (!processedDates.contains(dateKey)) {
+          processedDates.add(dateKey);
+          final systemTxs = systemTxByDate[dateKey]!;
+          
+          // 多条系统交易才折叠
+          if (systemTxs.length > 1) {
+            widgets.add(_buildSystemTransactionGroup(systemTxs, accounts, provider, dateKey, isDark));
+          } else {
+            // 单条直接显示
+            final account = accounts.cast<dynamic>().firstWhere(
+              (a) => a.id == tx.accountId,
+              orElse: () => null,
+            );
+            if (account != null) {
+              final toAccount = tx.toAccountId != null 
+                  ? accounts.cast<dynamic>().firstWhere(
+                      (a) => a.id == tx.toAccountId,
+                      orElse: () => null,
+                    )
+                  : null;
+              widgets.add(_buildMobileTransactionCard(tx, account, toAccount, txData['snapshot'], provider));
+            }
+          }
+        }
+      } else {
+        // 普通交易正常显示
+        final account = accounts.cast<dynamic>().firstWhere(
+          (a) => a.id == tx.accountId,
+          orElse: () => null,
+        );
+        if (account != null) {
+          final toAccount = tx.toAccountId != null 
+              ? accounts.cast<dynamic>().firstWhere(
+                  (a) => a.id == tx.toAccountId,
+                  orElse: () => null,
+                )
+              : null;
+          widgets.add(_buildMobileTransactionCard(tx, account, toAccount, txData['snapshot'], provider));
+        }
       }
     }
     
     return widgets;
+  }
+
+  // 构建系统交易折叠组
+  Widget _buildSystemTransactionGroup(
+    List<Map<String, dynamic>> systemTxs,
+    List accounts,
+    dynamic provider,
+    String dateKey,
+    bool isDark,
+  ) {
+    final isExpanded = _expandedSystemGroups.contains(dateKey);
+    final totalAmount = systemTxs.fold<double>(0, (sum, txData) {
+      final tx = txData['transaction'];
+      if (tx.type == TransactionType.income) return sum + tx.amount;
+      if (tx.type == TransactionType.expense) return sum - tx.amount;
+      return sum;
+    });
+    
+    // 解析日期用于显示
+    final parts = dateKey.split('-');
+    final displayDate = '${parts[1]}-${parts[2]}';
+    
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
+      elevation: isDark ? 0 : 1,
+      color: isDark ? Colors.grey.shade800.withOpacity(0.6) : Colors.orange.shade50,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        children: [
+          // 折叠头部
+          InkWell(
+            onTap: () {
+              setState(() {
+                if (isExpanded) {
+                  _expandedSystemGroups.remove(dateKey);
+                } else {
+                  _expandedSystemGroups.add(dateKey);
+                }
+              });
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.settings_suggest,
+                    size: 20,
+                    color: isDark ? Colors.orange.shade300 : Colors.orange.shade700,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '系统自动调整',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$displayDate · ${systemTxs.length}笔记录',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '${totalAmount >= 0 ? '+' : ''}¥${totalAmount.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: totalAmount >= 0 
+                          ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
+                          : (isDark ? Colors.red.shade300 : Colors.red.shade700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // 展开的内容
+          if (isExpanded)
+            ...systemTxs.map((txData) {
+              final tx = txData['transaction'];
+              final snapshot = txData['snapshot'];
+              final account = accounts.cast<dynamic>().firstWhere(
+                (a) => a.id == tx.accountId,
+                orElse: () => null,
+              );
+              if (account == null) return const SizedBox.shrink();
+              final toAccount = tx.toAccountId != null 
+                  ? accounts.cast<dynamic>().firstWhere(
+                      (a) => a.id == tx.toAccountId,
+                      orElse: () => null,
+                    )
+                  : null;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+                child: _buildMobileTransactionCard(tx, account, toAccount, snapshot, provider),
+              );
+            }),
+        ],
+      ),
+    );
   }
 
   Widget _buildMobileTransactionCard(dynamic tx, dynamic account, dynamic toAccount, Map<String, dynamic> snapshot, provider) {
@@ -639,6 +827,421 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ),
       ),
     );
+  }
+
+  // 桌面端带系统交易折叠的表格
+  Widget _buildDesktopTableWithSystemGroups(List transactions, List accounts) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final transactionsWithSnapshots = _calculateBalanceSnapshots(transactions, accounts);
+    
+    // 检查是否为系统交易
+    bool isSystemTx(dynamic tx) {
+      return tx.category == '余额同步' || tx.category == '坏账/差额调整';
+    }
+    
+    // 获取日期键
+    String getDateKey(DateTime date) {
+      return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    }
+    
+    // 按日期分组系统交易
+    final systemTxByDate = <String, List<Map<String, dynamic>>>{};
+    final normalTxList = <Map<String, dynamic>>[];
+    
+    for (final txData in transactionsWithSnapshots) {
+      final tx = txData['transaction'];
+      if (isSystemTx(tx)) {
+        final dateKey = getDateKey(tx.date);
+        systemTxByDate.putIfAbsent(dateKey, () => []);
+        systemTxByDate[dateKey]!.add(txData);
+      } else {
+        normalTxList.add(txData);
+      }
+    }
+    
+    // 构建折叠组列表
+    final systemGroups = <Widget>[];
+    systemTxByDate.forEach((dateKey, txList) {
+      if (txList.length > 1) {
+        systemGroups.add(_buildDesktopSystemGroup(txList, accounts, dateKey, isDark));
+      } else {
+        // 单条系统交易加入普通列表
+        normalTxList.insert(0, txList.first);
+      }
+    });
+    
+    // 对普通交易按日期排序
+    normalTxList.sort((a, b) {
+      final dateA = a['transaction'].date as DateTime;
+      final dateB = b['transaction'].date as DateTime;
+      return dateB.compareTo(dateA);
+    });
+    
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 系统交易折叠组
+        if (systemGroups.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Column(children: systemGroups),
+          ),
+        // 普通交易表格
+        if (normalTxList.isNotEmpty)
+          _buildDesktopTableFromSnapshots(normalTxList, accounts),
+      ],
+    );
+  }
+
+  // 桌面端系统交易折叠组
+  Widget _buildDesktopSystemGroup(
+    List<Map<String, dynamic>> systemTxs,
+    List accounts,
+    String dateKey,
+    bool isDark,
+  ) {
+    final isExpanded = _expandedSystemGroups.contains(dateKey);
+    final totalAmount = systemTxs.fold<double>(0, (sum, txData) {
+      final tx = txData['transaction'];
+      if (tx.type == TransactionType.income) return sum + tx.amount;
+      if (tx.type == TransactionType.expense) return sum - tx.amount;
+      return sum;
+    });
+    
+    final parts = dateKey.split('-');
+    final displayDate = '${parts[1]}-${parts[2]}';
+    
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: isDark ? 0 : 1,
+      color: isDark ? Colors.grey.shade800.withOpacity(0.6) : Colors.orange.shade50,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () {
+              setState(() {
+                if (isExpanded) {
+                  _expandedSystemGroups.remove(dateKey);
+                } else {
+                  _expandedSystemGroups.add(dateKey);
+                }
+              });
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.settings_suggest,
+                    size: 18,
+                    color: isDark ? Colors.orange.shade300 : Colors.orange.shade700,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    '系统自动调整',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '$displayDate · ${systemTxs.length}笔',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${totalAmount >= 0 ? '+' : ''}¥${totalAmount.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: totalAmount >= 0 
+                          ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
+                          : (isDark ? Colors.red.shade300 : Colors.red.shade700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    isExpanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    size: 20,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (isExpanded)
+            _buildDesktopTableFromSnapshots(systemTxs, accounts),
+        ],
+      ),
+    );
+  }
+
+  // 从快照数据构建桌面端表格
+  Widget _buildDesktopTableFromSnapshots(List<Map<String, dynamic>> transactionsWithSnapshots, List accounts) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: SizedBox(
+        width: double.infinity,
+        child: DataTable(
+          headingRowColor: WidgetStateProperty.all(
+            isDark ? Colors.grey.shade800.withOpacity(0.3) : Colors.grey.shade100,
+          ),
+          columnSpacing: 24,
+          horizontalMargin: 16,
+          columns: const [
+            DataColumn(label: Text('类型', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('分类', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('账户信息', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('余额变化', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('日期', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('金额', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('备注', style: TextStyle(fontWeight: FontWeight.bold))),
+            DataColumn(label: Text('操作', style: TextStyle(fontWeight: FontWeight.bold))),
+          ],
+          rows: _buildDesktopTableRows(transactionsWithSnapshots, accounts, isDark),
+        ),
+      ),
+    );
+  }
+
+  // 构建桌面端表格行
+  List<DataRow> _buildDesktopTableRows(List<Map<String, dynamic>> transactionsWithSnapshots, List accounts, bool isDark) {
+    return transactionsWithSnapshots.map<DataRow>((txData) {
+      final tx = txData['transaction'];
+      final snapshot = txData['snapshot'];
+      
+      final account = accounts.cast<dynamic>().firstWhere(
+        (a) => a.id == tx.accountId,
+        orElse: () => null,
+      );
+      
+      if (account == null) {
+        return DataRow(cells: List.filled(8, const DataCell(Text(''))));
+      }
+      
+      final toAccount = tx.toAccountId != null 
+          ? accounts.cast<dynamic>().firstWhere(
+              (a) => a.id == tx.toAccountId,
+              orElse: () => null,
+            )
+          : null;
+      
+      final isSystemTx = tx.category == '余额同步' || tx.category == '坏账/差额调整';
+      
+      return DataRow(
+        cells: [
+          // 类型列
+          DataCell(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  tx.type == TransactionType.income
+                      ? Icons.arrow_downward
+                      : tx.type == TransactionType.expense
+                          ? Icons.arrow_upward
+                          : Icons.swap_horiz,
+                  color: tx.type == TransactionType.income
+                      ? Colors.green
+                      : tx.type == TransactionType.expense
+                          ? Colors.red
+                          : Colors.blue,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  tx.type == TransactionType.income
+                      ? '收入'
+                      : tx.type == TransactionType.expense
+                          ? '支出'
+                          : '转账',
+                ),
+              ],
+            ),
+          ),
+          
+          // 分类列
+          DataCell(
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: tx.type == TransactionType.income
+                    ? Colors.green.shade50
+                    : tx.type == TransactionType.expense
+                        ? Colors.red.shade50
+                        : Colors.blue.shade50,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color: tx.type == TransactionType.income
+                      ? Colors.green.shade200
+                      : tx.type == TransactionType.expense
+                          ? Colors.red.shade200
+                          : Colors.blue.shade200,
+                ),
+              ),
+              child: Text(
+                tx.category,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: tx.type == TransactionType.income
+                      ? Colors.green.shade700
+                      : tx.type == TransactionType.expense
+                          ? Colors.red.shade700
+                          : Colors.blue.shade700,
+                ),
+              ),
+            ),
+          ),
+          
+          // 账户信息列
+          DataCell(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: _parseColor(account.color),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        account.name,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                if (tx.type == TransactionType.transfer && toAccount != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.arrow_forward, size: 12, color: Colors.grey.shade400),
+                      const SizedBox(width: 4),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _parseColor(toAccount.color),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          toAccount.name,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          
+          // 余额变化列
+          DataCell(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${snapshot['beforeFrom'].toStringAsFixed(2)} → ${snapshot['afterFrom'].toStringAsFixed(2)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontFamily: 'monospace',
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                  ),
+                ),
+                if (tx.type == TransactionType.transfer && snapshot['beforeTo'] != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${snapshot['beforeTo'].toStringAsFixed(2)} → ${snapshot['afterTo'].toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontFamily: 'monospace',
+                      color: isDark ? Colors.blue.shade300 : Colors.blue.shade600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          
+          // 日期列
+          DataCell(Text(DateFormat('MM-dd').format(tx.date))),
+          
+          // 金额列
+          DataCell(
+            Text(
+              '${tx.type == TransactionType.income ? '+' : tx.type == TransactionType.expense ? '-' : ''}¥${tx.amount.toStringAsFixed(2)}',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: tx.type == TransactionType.income
+                    ? Colors.green
+                    : tx.type == TransactionType.expense
+                        ? Colors.red
+                        : Colors.blue,
+              ),
+            ),
+          ),
+          
+          // 备注列
+          DataCell(
+            SizedBox(
+              width: 120,
+              child: Text(
+                tx.note,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+              ),
+            ),
+          ),
+          
+          // 操作列
+          DataCell(
+            isSystemTx
+                ? Text('系统记录', style: TextStyle(fontSize: 12, color: Colors.grey.shade500))
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, size: 18),
+                        onPressed: () => _showTransactionDialog(context, transaction: tx),
+                        tooltip: '编辑',
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, size: 18, color: Colors.red),
+                        onPressed: () => _confirmDelete(context, tx.id),
+                        tooltip: '删除',
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      );
+    }).toList();
   }
 
   Widget _buildDesktopTable(List transactions, List accounts) {
