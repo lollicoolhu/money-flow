@@ -9,20 +9,11 @@ class DatabaseService {
   static const String _storageKeyMock = 'MF_USE_MOCK_MODE';
   static const String _storageKeyUrl = 'MF_SERVER_URL';
   
-  // 不同环境的服务器配置
-  static const String _devUrl = 'http://localhost:2096/api';
-  static const String _prodDirectUrl = 'https://bwhpass.2010100.xyz:2087/api';
-  static const String _prodProxyUrl = '/api'; // 使用相对路径，同域名访问
+  // 服务器配置
+  static const String _defaultServerUrl = 'https://iwallet.2010100.xyz/api';
   
-  // 根据环境选择默认 URL
-  static String get _defaultUrl {
-    if (kDebugMode) {
-      return _devUrl;
-    } else {
-      // 生产环境使用 Pages Functions 代理（同域名，避免混合内容问题）
-      return _prodProxyUrl;
-    }
-  }
+  // 默认 URL
+  static String get _defaultUrl => _defaultServerUrl;
   
   static bool _useMock = false;
   static String _serverUrl = _defaultUrl;
@@ -70,19 +61,14 @@ class DatabaseService {
   static List<Map<String, String>> getServerOptions() {
     return [
       {
-        'name': '开发服务器',
-        'url': _devUrl,
+        'name': '默认服务器',
+        'url': _defaultServerUrl,
+        'description': 'HTTPS 直连，安全可靠'
+      },
+      {
+        'name': '本地开发服务器',
+        'url': 'http://localhost:2096/api',
         'description': '本地开发环境'
-      },
-      {
-        'name': '生产服务器 (HTTPS)',
-        'url': _prodDirectUrl,
-        'description': 'HTTPS 直连 (端口 2087)，安全可靠'
-      },
-      {
-        'name': '生产服务器 (代理)',
-        'url': _prodProxyUrl,
-        'description': '通过 Pages Functions 代理 (备用方案)'
       },
     ];
   }

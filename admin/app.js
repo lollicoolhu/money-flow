@@ -106,6 +106,7 @@ function switchPage(page) {
   // 加载数据
   if (page === 'dashboard') loadStats();
   if (page === 'users') loadUsers();
+  if (page === 'decrypt') loadDecryptPage();
 }
 
 // 加载统计数据
@@ -406,4 +407,364 @@ function formatBytes(bytes) {
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+}
+
+// ==================== 数据解析功能 ====================
+
+// 加载解密页面
+async function loadDecryptPage() {
+  if (allUsers.length === 0) {
+    await loadUsers();
+  }
+  
+  const select = document.getElementById('decryptUsername');
+  select.innerHTML = '<option value="">-- 选择用户 --</option>' + 
+    allUsers.map(u => `<option value="${u.username}">${u.username}</option>`).join('');
+}
+
+// 解密后的数据缓存
+let decryptedDataCache = null;
+
+// 解密用户数据
+async function decryptUserData() {
+  const username = document.getElementById('decryptUsername').value;
+  const password = document.getElementById('decryptPassword').value;
+  
+  if (!username) {
+    showToast('请选择用户', 'warning');
+    return;
+  }
+  if (!password) {
+    showToast('请输入用户密码', 'warning');
+    return;
+  }
+  
+  showLoading();
+  try {
+    // 获取用户信息（包含 salt）
+    const user = allUsers.find(u => u.username === username);
+    if (!user || !user.salt) {
+      showToast('找不到用户或用户没有 salt', 'warning');
+      hideLoading();
+      return;
+    }
+    
+    // 获取用户的 vault 数据
+    const vault = allVaults.find(v => v.username === username);
+    if (!vault || !vault.data || !vault.iv) {
+      showToast('该用户没有加密数据', 'warning');
+      hideLoading();
+      return;
+    }
+    
+    // 解密数据 - 传入 {iv, data} 对象和用户的 salt
+    const encryptedObj = { iv: vault.iv, data: vault.data };
+    const decrypted = await decryptVaultData(encryptedObj, user.salt, password);
+    decryptedDataCache = decrypted;
+    
+    // 显示结果
+    displayDecryptedData(decrypted);
+    showToast('解密成功', 'success');
+  } catch (error) {
+    console.error('Decrypt error:', error);
+    showToast('解密失败: 密码错误或数据损坏', 'danger');
+    document.getElementById('decryptResult').innerHTML = `
+      <div class="alert alert-danger">
+        <i class="bi bi-exclamation-triangle me-2"></i>
+        解密失败: ${error.message}
+      </div>
+    `;
+    document.getElementById('decryptStats').style.display = 'none';
+  }
+  hideLoading();
+}
+
+// AES-CBC 解密 (与 Flutter encrypt 包兼容)
+async function decryptVaultData(encryptedObj, saltBase64, password) {
+  // encryptedObj 包含 {iv, data}
+  const ivBase64 = encryptedObj.iv;
+  const dataBase64 = encryptedObj.data;
+  
+  if (!ivBase64 || !dataBase64) {
+    throw new Error('数据格式错误：缺少 iv 或 data 字段');
+  }
+  
+  // 解码 salt
+  const salt = base64ToArrayBuffer(saltBase64);
+  
+  // 从密码派生密钥 (PBKDF2, 1000 iterations, SHA-256)
+  const keyMaterial = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits', 'deriveKey']
+  );
+  
+  const key = await crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt,
+      iterations: 1000,  // Flutter 使用 1000 次迭代
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    { name: 'AES-CBC', length: 256 },
+    false,
+    ['decrypt']
+  );
+  
+  // 解码 IV 和密文
+  const iv = base64ToArrayBuffer(ivBase64);
+  const ciphertext = base64ToArrayBuffer(dataBase64);
+  
+  // 解密 (AES-CBC)
+  const decryptedBuffer = await crypto.subtle.decrypt(
+    { name: 'AES-CBC', iv: new Uint8Array(iv) },
+    key,
+    ciphertext
+  );
+  
+  // 解码为 JSON
+  const decryptedText = new TextDecoder().decode(decryptedBuffer);
+  return JSON.parse(decryptedText);
+}
+
+// Base64 转 ArrayBuffer
+function base64ToArrayBuffer(base64) {
+  const binaryString = atob(base64);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+// 显示解密后的数据
+function displayDecryptedData(data) {
+  const resultDiv = document.getElementById('decryptResult');
+  
+  // 格式化 JSON 显示
+  const formattedJson = JSON.stringify(data, null, 2);
+  
+  resultDiv.innerHTML = `
+    <ul class="nav nav-tabs mb-3" role="tablist">
+      <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabOverview">概览</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAccounts">账户</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTransactions">交易</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabRaw">原始数据</button>
+      </li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="tabOverview">
+        ${renderOverview(data)}
+      </div>
+      <div class="tab-pane fade" id="tabAccounts">
+        ${renderAccounts(data.accounts || [])}
+      </div>
+      <div class="tab-pane fade" id="tabTransactions">
+        ${renderTransactions(data.transactions || [])}
+      </div>
+      <div class="tab-pane fade" id="tabRaw">
+        <pre class="bg-light p-3" style="max-height: 500px; overflow: auto; font-size: 12px;">${escapeHtml(formattedJson)}</pre>
+      </div>
+    </div>
+  `;
+  
+  // 更新统计
+  updateDecryptStats(data);
+}
+
+// 渲染概览
+function renderOverview(data) {
+  const accounts = data.accounts || [];
+  const transactions = data.transactions || [];
+  const categories = data.categories || [];
+  
+  const totalBalance = accounts.reduce((sum, acc) => sum + (acc.balance || 0), 0);
+  const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + (t.amount || 0), 0);
+  const totalExpense = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + (t.amount || 0), 0);
+  
+  return `
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6 class="text-muted">账户总览</h6>
+            <p class="mb-1">账户数量: <strong>${accounts.length}</strong></p>
+            <p class="mb-1">总余额: <strong class="${totalBalance >= 0 ? 'text-success' : 'text-danger'}">¥${totalBalance.toFixed(2)}</strong></p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6 class="text-muted">交易总览</h6>
+            <p class="mb-1">交易数量: <strong>${transactions.length}</strong></p>
+            <p class="mb-1">总收入: <strong class="text-success">¥${totalIncome.toFixed(2)}</strong></p>
+            <p class="mb-0">总支出: <strong class="text-danger">¥${totalExpense.toFixed(2)}</strong></p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6 class="text-muted">分类</h6>
+            <p class="mb-1">收入分类: <strong>${categories.filter(c => c.type === 'income').length}</strong></p>
+            <p class="mb-0">支出分类: <strong>${categories.filter(c => c.type === 'expense').length}</strong></p>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card bg-light">
+          <div class="card-body">
+            <h6 class="text-muted">其他数据</h6>
+            <p class="mb-1">系统账本: <strong>${(data.systemLedgers || []).length}</strong></p>
+            <p class="mb-0">设置项: <strong>${Object.keys(data.settings || {}).length}</strong></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// 渲染账户列表
+function renderAccounts(accounts) {
+  if (accounts.length === 0) {
+    return '<p class="text-muted text-center py-4">暂无账户数据</p>';
+  }
+  
+  return `
+    <div class="table-responsive">
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th>账户名</th>
+            <th>类型</th>
+            <th>余额</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${accounts.map(acc => `
+            <tr>
+              <td><strong>${escapeHtml(acc.name || '-')}</strong></td>
+              <td>${escapeHtml(acc.type || '-')}</td>
+              <td class="${(acc.balance || 0) >= 0 ? 'text-success' : 'text-danger'}">¥${(acc.balance || 0).toFixed(2)}</td>
+              <td>${escapeHtml(acc.note || '-')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// 渲染交易列表
+function renderTransactions(transactions) {
+  if (transactions.length === 0) {
+    return '<p class="text-muted text-center py-4">暂无交易数据</p>';
+  }
+  
+  // 只显示最近50条
+  const recent = transactions.slice(-50).reverse();
+  
+  return `
+    <p class="text-muted small">显示最近 ${recent.length} 条（共 ${transactions.length} 条）</p>
+    <div class="table-responsive" style="max-height: 400px; overflow: auto;">
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>类型</th>
+            <th>分类</th>
+            <th>金额</th>
+            <th>备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${recent.map(t => `
+            <tr>
+              <td>${t.date || '-'}</td>
+              <td>
+                <span class="badge ${t.type === 'income' ? 'bg-success' : t.type === 'expense' ? 'bg-danger' : 'bg-secondary'}">
+                  ${t.type === 'income' ? '收入' : t.type === 'expense' ? '支出' : '转账'}
+                </span>
+              </td>
+              <td>${escapeHtml(t.category || '-')}</td>
+              <td class="${t.type === 'income' ? 'text-success' : 'text-danger'}">
+                ${t.type === 'income' ? '+' : '-'}¥${(t.amount || 0).toFixed(2)}
+              </td>
+              <td>${escapeHtml(t.note || '-')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+// 更新统计数据
+function updateDecryptStats(data) {
+  const accounts = data.accounts || [];
+  const transactions = data.transactions || [];
+  const categories = data.categories || [];
+  const totalBalance = accounts.reduce((sum, acc) => sum + (acc.balance || 0), 0);
+  
+  document.getElementById('statAccounts').textContent = accounts.length;
+  document.getElementById('statTransactions').textContent = transactions.length;
+  document.getElementById('statCategories').textContent = categories.length;
+  document.getElementById('statBalance').textContent = '¥' + totalBalance.toFixed(0);
+  document.getElementById('decryptStats').style.display = 'block';
+}
+
+// 复制解密数据
+function copyDecryptedData() {
+  if (!decryptedDataCache) {
+    showToast('没有可复制的数据', 'warning');
+    return;
+  }
+  
+  const text = JSON.stringify(decryptedDataCache, null, 2);
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('已复制到剪贴板', 'success');
+  }).catch(() => {
+    showToast('复制失败', 'danger');
+  });
+}
+
+// 下载解密数据
+function downloadDecryptedData() {
+  if (!decryptedDataCache) {
+    showToast('没有可下载的数据', 'warning');
+    return;
+  }
+  
+  const username = document.getElementById('decryptUsername').value;
+  const text = JSON.stringify(decryptedDataCache, null, 2);
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `moneyflow_${username}_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  
+  URL.revokeObjectURL(url);
+  showToast('下载已开始', 'success');
+}
+
+// HTML 转义
+function escapeHtml(text) {
+  if (!text) return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }

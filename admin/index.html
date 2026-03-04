@@ -285,6 +285,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" href="#" data-page="decrypt">
+            <i class="bi bi-unlock"></i>
+            <span>数据解析</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" href="#" data-page="settings">
             <i class="bi bi-gear"></i>
             <span>系统设置</span>
@@ -410,6 +416,97 @@
                   <tr><td colspan="5" class="text-center py-4 text-muted">加载中...</td></tr>
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 数据解析页面 -->
+      <div id="decryptPage" class="page-content" style="display: none;">
+        <div class="page-header">
+          <h1 class="page-title">数据解析</h1>
+          <p class="text-muted">解密并查看用户的加密数据（需要用户密码）</p>
+        </div>
+        
+        <div class="row">
+          <div class="col-md-4">
+            <div class="card mb-4">
+              <div class="card-header">解密参数</div>
+              <div class="card-body">
+                <div class="mb-3">
+                  <label class="form-label">选择用户</label>
+                  <select class="form-select" id="decryptUsername">
+                    <option value="">-- 选择用户 --</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">用户密码</label>
+                  <input type="password" class="form-control" id="decryptPassword" placeholder="输入用户密码">
+                </div>
+                <button class="btn btn-primary w-100" onclick="decryptUserData()">
+                  <i class="bi bi-unlock me-1"></i>解密数据
+                </button>
+              </div>
+            </div>
+            
+            <div class="card">
+              <div class="card-header">解密说明</div>
+              <div class="card-body">
+                <small class="text-muted">
+                  <p><i class="bi bi-info-circle me-1"></i>数据使用 AES-CBC 加密</p>
+                  <p><i class="bi bi-key me-1"></i>密钥由 PBKDF2 派生 (SHA-256, 1000次迭代)</p>
+                  <p><i class="bi bi-shield-check me-1"></i>解密在浏览器本地进行</p>
+                </small>
+              </div>
+            </div>
+          </div>
+          
+          <div class="col-md-8">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span>解密结果</span>
+                <div>
+                  <button class="btn btn-sm btn-outline-secondary me-1" onclick="copyDecryptedData()">
+                    <i class="bi bi-clipboard"></i> 复制
+                  </button>
+                  <button class="btn btn-sm btn-outline-primary" onclick="downloadDecryptedData()">
+                    <i class="bi bi-download"></i> 下载
+                  </button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div id="decryptResult" style="min-height: 400px;">
+                  <div class="text-center text-muted py-5">
+                    <i class="bi bi-lock" style="font-size: 3rem;"></i>
+                    <p class="mt-3">选择用户并输入密码后点击解密</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 数据统计 -->
+            <div class="card mt-4" id="decryptStats" style="display: none;">
+              <div class="card-header">数据统计</div>
+              <div class="card-body">
+                <div class="row text-center">
+                  <div class="col">
+                    <div class="h4 text-primary" id="statAccounts">0</div>
+                    <small class="text-muted">账户数</small>
+                  </div>
+                  <div class="col">
+                    <div class="h4 text-success" id="statTransactions">0</div>
+                    <small class="text-muted">交易数</small>
+                  </div>
+                  <div class="col">
+                    <div class="h4 text-info" id="statCategories">0</div>
+                    <small class="text-muted">分类数</small>
+                  </div>
+                  <div class="col">
+                    <div class="h4 text-warning" id="statBalance">0</div>
+                    <small class="text-muted">总余额</small>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>

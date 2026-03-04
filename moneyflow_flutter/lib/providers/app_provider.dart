@@ -49,6 +49,7 @@ class AppProvider with ChangeNotifier {
   Future<bool> tryAutoLogin() async {
     // 先加载本地设置
     await _loadHideAmountsSetting();
+    await DatabaseService.initialize();
     
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -59,7 +60,16 @@ class AppProvider with ChangeNotifier {
         return false;
       }
 
-      // 查找用户
+      // 本地模式特殊处理
+      if (DatabaseService.isMock && username == 'local_user') {
+        const fixedSalt = 'bG9jYWxfbW9kZV9zYWx0'; // base64 of 'local_mode_salt'
+        final localUser = User(username: 'local_user', salt: fixedSalt);
+        final key = await EncryptionService.deriveKey('local_password', fixedSalt);
+        await login(localUser, key);
+        return true;
+      }
+
+      // 服务器模式：查找用户
       final user = await DatabaseService.findUser(username);
       if (user == null) {
         // 用户不存在，清除本地数据

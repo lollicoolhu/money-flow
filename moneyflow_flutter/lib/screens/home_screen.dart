@@ -165,51 +165,67 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           // Logo 区域
           Container(
-            padding: EdgeInsets.all(isDesktop ? 24 : 16),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.account_balance_wallet,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-                if (isDesktop) ...[
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'MoneyFlow',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
+            padding: EdgeInsets.all(isDesktop ? 24 : 12),
+            child: isDesktop
+                ? Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
                           ),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        Text(
-                          '智能收支管家',
-                          style: TextStyle(
-                            color: Colors.white54,
-                            fontSize: 11,
-                          ),
+                        child: const Icon(
+                          Icons.account_balance_wallet,
+                          color: Colors.white,
+                          size: 24,
                         ),
-                      ],
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'MoneyFlow',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '智能收支管家',
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : Center(
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_wallet,
+                        color: Colors.white,
+                        size: 24,
+                      ),
                     ),
                   ),
-                ],
-              ],
-            ),
           ),
           
           const Divider(color: Colors.white12, height: 1),
@@ -288,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
           
           const Divider(color: Colors.white12, height: 1),
           
-          // 用户信息和退出
+          // 用户信息
           Padding(
             padding: EdgeInsets.all(isDesktop ? 16 : 12),
             child: Column(
@@ -306,18 +322,22 @@ class _HomeScreenState extends State<HomeScreen> {
                           width: 36,
                           height: 36,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF60A5FA),
+                            color: provider.currentUser!.username == 'local_user'
+                                ? Colors.amber
+                                : const Color(0xFF60A5FA),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Center(
-                            child: Text(
-                              provider.currentUser!.username[0].toUpperCase(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
+                            child: provider.currentUser!.username == 'local_user'
+                                ? const Icon(Icons.smartphone, color: Colors.white, size: 18)
+                                : Text(
+                                    provider.currentUser!.username[0].toUpperCase(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -326,7 +346,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                provider.currentUser!.username,
+                                provider.currentUser!.username == 'local_user'
+                                    ? '本地'
+                                    : provider.currentUser!.username,
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 14,
@@ -335,7 +357,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               Text(
-                                '已登录',
+                                provider.currentUser!.username == 'local_user'
+                                    ? '本地模式'
+                                    : '已登录',
                                 style: TextStyle(
                                   color: Colors.white.withOpacity(0.5),
                                   fontSize: 11,
@@ -347,50 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
                 ],
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: _handleLogout,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isDesktop ? 16 : 12,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.red.withOpacity(0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(
-                            Icons.logout,
-                            color: Colors.red,
-                            size: 20,
-                          ),
-                          if (isDesktop) ...[
-                            const SizedBox(width: 8),
-                            const Text(
-                              '退出登录',
-                              style: TextStyle(
-                                color: Colors.red,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -552,24 +533,46 @@ class _HomeScreenState extends State<HomeScreen> {
   // 手机顶部应用栏
   AppBar _buildMobileAppBar(AppProvider provider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isLocalUser = provider.currentUser?.username == 'local_user';
     
     return AppBar(
+      titleSpacing: 8,
       title: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('MoneyFlow'),
+          // 用图标代替文字标题
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.account_balance_wallet,
+              color: Colors.white,
+              size: 18,
+            ),
+          ),
           const SizedBox(width: 8),
           if (provider.currentUser != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.blue.shade50,
+                color: isLocalUser 
+                    ? Colors.amber.shade50 
+                    : Colors.blue.shade50,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                provider.currentUser!.username,
+                isLocalUser ? '本地' : provider.currentUser!.username,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.blue.shade700,
+                  color: isLocalUser 
+                      ? Colors.amber.shade700 
+                      : Colors.blue.shade700,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -638,11 +641,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       : Colors.amber.shade700,
             ),
           ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.logout),
-          tooltip: '退出登录',
-          onPressed: _handleLogout,
         ),
       ],
     );

@@ -23,6 +23,8 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _error;
   bool _showSettings = false;
   bool _useMockMode = false;
+  bool _testingConnection = false;
+  bool? _serverConnected; // null=未测试, true=连接成功, false=连接失败
 
   @override
   void initState() {
@@ -36,6 +38,29 @@ class _AuthScreenState extends State<AuthScreen> {
       _useMockMode = DatabaseService.isMock;
       _serverUrlController.text = DatabaseService.url;
     });
+    // 自动测试连接
+    if (!_useMockMode) {
+      _testConnection();
+    }
+  }
+
+  Future<void> _testConnection() async {
+    setState(() {
+      _testingConnection = true;
+      _serverConnected = null;
+    });
+    
+    final url = _serverUrlController.text.isNotEmpty 
+        ? _serverUrlController.text 
+        : DatabaseService.url;
+    final connected = await DatabaseService.testConnection(url);
+    
+    if (mounted) {
+      setState(() {
+        _testingConnection = false;
+        _serverConnected = connected;
+      });
+    }
   }
 
   Future<void> _handleSubmit() async {
@@ -50,6 +75,24 @@ class _AuthScreenState extends State<AuthScreen> {
         await DatabaseService.setServerUrl(_serverUrlController.text);
       }
       await DatabaseService.setMockMode(_useMockMode);
+
+      // 本地模式：直接进入，使用固定的本地用户和固定的 salt
+      if (_useMockMode) {
+        // 使用固定的 Base64 编码的 salt，确保每次生成相同的 key
+        const fixedSalt = 'bG9jYWxfbW9kZV9zYWx0'; // base64 of 'local_mode_salt'
+        final localUser = User(username: 'local_user', salt: fixedSalt);
+        final key = await EncryptionService.deriveKey('local_password', fixedSalt);
+        
+        if (!mounted) return;
+        await context.read<AppProvider>().login(localUser, key);
+        
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const HomeScreen()),
+          );
+        }
+        return;
+      }
 
       final username = _usernameController.text;
       final password = _passwordController.text;
@@ -160,36 +203,65 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  TextField(
-                    controller: _usernameController,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: '账户名称',
-                      labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                      filled: true,
-                      fillColor: Colors.white.withOpacity(0.05),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
+                  // 服务器模式才显示账户名和密码
+                  if (!_useMockMode) ...[
+                    TextField(
+                      controller: _usernameController,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: '账户名称',
+                        labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
+                        filled: true,
+                        fillColor: Colors.white.withOpacity(0.05),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: '密码',
-                      labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                      filled: true,
-                      fillColor: Colors.white.withOpacity(0.05),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide.none,
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: true,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        labelText: '密码',
+                        labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
+                        filled: true,
+                        fillColor: Colors.white.withOpacity(0.05),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                  // 本地模式提示
+                  if (_useMockMode) ...[
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.info_outline, color: Colors.amber, size: 20),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              '本地模式下数据仅存储在此设备，不会同步到云端',
+                              style: TextStyle(
+                                color: Colors.white.withOpacity(0.7),
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (_error != null) ...[
                     const SizedBox(height: 16),
                     Container(
@@ -232,7 +304,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       child: _loading
                           ? const CircularProgressIndicator(color: Colors.white)
                           : Text(
-                              _isLogin ? '登录' : '创建新账户',
+                              _useMockMode 
+                                  ? '开始使用' 
+                                  : (_isLogin ? '登录' : '创建新账户'),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -314,9 +388,13 @@ class _AuthScreenState extends State<AuthScreen> {
                       TextField(
                         controller: _serverUrlController,
                         style: const TextStyle(color: Colors.white, fontSize: 12),
+                        onChanged: (_) {
+                          // 输入变化时重置连接状态
+                          setState(() => _serverConnected = null);
+                        },
                         decoration: InputDecoration(
                           labelText: '服务器 API 地址',
-                          hintText: 'http://localhost:3000/api',
+                          hintText: 'https://iwaller.2010100.xyz/api',
                           hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
                           labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
                           filled: true,
@@ -325,18 +403,48 @@ class _AuthScreenState extends State<AuthScreen> {
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide.none,
                           ),
+                          suffixIcon: _testingConnection
+                              ? const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
+                                )
+                              : IconButton(
+                                  icon: Icon(
+                                    _serverConnected == null
+                                        ? Icons.wifi_find
+                                        : _serverConnected!
+                                            ? Icons.check_circle
+                                            : Icons.error,
+                                    color: _serverConnected == null
+                                        ? Colors.white54
+                                        : _serverConnected!
+                                            ? Colors.green
+                                            : Colors.red,
+                                  ),
+                                  onPressed: _testConnection,
+                                  tooltip: '测试连接',
+                                ),
                         ),
                       ),
                     ],
                   ],
                   const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: () => setState(() => _isLogin = !_isLogin),
-                    child: Text(
-                      _isLogin ? '还没有账户？立即注册' : '已有账户？立即登录',
-                      style: TextStyle(color: Colors.white.withOpacity(0.7)),
+                  // 服务器模式才显示登录/注册切换
+                  if (!_useMockMode)
+                    TextButton(
+                      onPressed: () => setState(() => _isLogin = !_isLogin),
+                      child: Text(
+                        _isLogin ? '还没有账户？立即注册' : '已有账户？立即登录',
+                        style: TextStyle(color: Colors.white.withOpacity(0.7)),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
