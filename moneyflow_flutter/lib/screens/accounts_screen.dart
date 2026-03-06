@@ -6,6 +6,7 @@ import '../models/account.dart';
 import '../constants.dart';
 import '../utils/responsive.dart';
 import '../utils/amount_formatter.dart';
+import 'account_transactions_screen.dart';
 
 const _uuid = Uuid();
 
@@ -810,6 +811,20 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
         // 移动端在 AppBar 显示操作按钮
         actions: isMobile ? [
           IconButton(
+            icon: const Icon(Icons.receipt_long),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AccountTransactionsScreen(
+                    account: currentAccount,
+                  ),
+                ),
+              );
+            },
+            tooltip: '查看流水',
+          ),
+          IconButton(
             icon: const Icon(Icons.calculate),
             onPressed: () async {
               widget.onRecordBalance();
@@ -891,6 +906,22 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  _buildActionButton(
+                    icon: Icons.receipt_long,
+                    label: '查看流水',
+                    color: Colors.purple,
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => AccountTransactionsScreen(
+                            account: currentAccount,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   _buildActionButton(
                     icon: Icons.calculate,
                     label: '校对实际余额',
