@@ -6,6 +6,7 @@ import '../services/pin_service.dart';
 import '../services/biometric_service.dart';
 import '../services/update_service.dart';
 import '../utils/amount_formatter.dart';
+import '../theme/app_theme.dart';
 import 'backup_screen.dart';
 import 'pin_screen.dart';
 import 'settings_screen.dart';
@@ -37,7 +38,7 @@ class _MoreScreenState extends State<MoreScreen> {
     final pinEnabled = await PinService.isPinEnabled();
     final biometricEnabled = await PinService.isBiometricEnabled();
     final biometricAvailable = await BiometricService.canCheckBiometrics();
-    
+
     if (mounted) {
       setState(() {
         _pinEnabled = pinEnabled;
@@ -58,9 +59,9 @@ class _MoreScreenState extends State<MoreScreen> {
 
   Future<void> _checkForUpdate() async {
     if (_checkingUpdate) return;
-    
+
     setState(() => _checkingUpdate = true);
-    
+
     try {
       final updateInfo = await UpdateService.checkForUpdate();
       if (mounted) {
@@ -68,7 +69,7 @@ class _MoreScreenState extends State<MoreScreen> {
           _updateInfo = updateInfo;
           _checkingUpdate = false;
         });
-        
+
         // 如果有更新，显示提示
         if (updateInfo != null) {
           _showUpdateDialog(updateInfo);
@@ -82,12 +83,13 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   void _showUpdateDialog(UpdateInfo info) {
+    final theme = Theme.of(context);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.system_update, color: Colors.blue.shade600),
+            Icon(Icons.system_update, color: theme.colorScheme.primary),
             const SizedBox(width: 8),
             const Text('发现新版本'),
           ],
@@ -222,7 +224,7 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.dangerRed),
             child: const Text('退出'),
           ),
         ],
@@ -243,9 +245,9 @@ class _MoreScreenState extends State<MoreScreen> {
   Widget _buildLogoutButton(bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.red.withOpacity(isDark ? 0.15 : 0.1),
+        color: AppColors.dangerRed.withOpacity(isDark ? 0.15 : 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.withOpacity(0.3)),
+        border: Border.all(color: AppColors.dangerRed.withOpacity(0.3)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -257,12 +259,12 @@ class _MoreScreenState extends State<MoreScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.logout, color: Colors.red, size: 20),
+                const Icon(Icons.logout, color: AppColors.dangerRed, size: 20),
                 const SizedBox(width: 8),
                 const Text(
                   '退出登录',
                   style: TextStyle(
-                    color: Colors.red,
+                    color: AppColors.dangerRed,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -278,15 +280,9 @@ class _MoreScreenState extends State<MoreScreen> {
   Widget _buildSecuritySettings(bool isDark) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
+        color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Column(
         children: [
@@ -300,7 +296,7 @@ class _MoreScreenState extends State<MoreScreen> {
             isDark: isDark,
           ),
           if (_pinEnabled) ...[
-            Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+            Divider(height: 1, color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
             // 修改 PIN
             _buildActionItem(
               icon: Icons.edit,
@@ -310,7 +306,7 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             // 生物识别（仅在支持时显示）
             if (_biometricAvailable && PinService.isBiometricSupported) ...[
-              Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+              Divider(height: 1, color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
               _buildSwitchItem(
                 icon: Icons.fingerprint,
                 title: '生物识别',
@@ -377,7 +373,7 @@ class _MoreScreenState extends State<MoreScreen> {
       final isSupported = await BiometricService.isDeviceSupported();
       final canCheck = await BiometricService.canCheckBiometrics();
       final availableBiometrics = await BiometricService.getAvailableBiometrics();
-      
+
       if (!isSupported || !canCheck || availableBiometrics.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -389,25 +385,25 @@ class _MoreScreenState extends State<MoreScreen> {
         }
         return;
       }
-      
+
       // 尝试进行一次生物识别验证
       final authenticated = await BiometricService.authenticate(
         reason: '验证以启用生物识别登录',
       );
-      
+
       if (!authenticated) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('生物识别验证失败'),
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.dangerRed,
             ),
           );
         }
         return;
       }
     }
-    
+
     await PinService.setBiometricEnabled(value);
     await _loadSettings();
     if (mounted) {
@@ -527,15 +523,17 @@ class _MoreScreenState extends State<MoreScreen> {
       ),
     );
   }
+
   Widget _buildTotalAssetsCard(double totalBalance, bool isDark) {
+    final theme = Theme.of(context);
     final isPositive = totalBalance >= 0;
-    
+
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isPositive
-              ? [Colors.blue.shade600, Colors.blue.shade800]
+              ? [theme.colorScheme.primary, theme.colorScheme.primary.withOpacity(0.7)]
               : [Colors.orange.shade600, Colors.orange.shade800],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -543,7 +541,7 @@ class _MoreScreenState extends State<MoreScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: (isPositive ? Colors.blue : Colors.orange).withOpacity(0.3),
+            color: (isPositive ? theme.colorScheme.primary : Colors.orange).withOpacity(0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -616,17 +614,12 @@ class _MoreScreenState extends State<MoreScreen> {
   }
 
   Widget _buildVersionCard(bool isDark) {
+    final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
+        color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Column(
         children: [
@@ -671,7 +664,7 @@ class _MoreScreenState extends State<MoreScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.red,
+                      color: AppColors.dangerRed,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
@@ -682,7 +675,7 @@ class _MoreScreenState extends State<MoreScreen> {
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+          Divider(height: 1, color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
           // 检查更新按钮
           InkWell(
             onTap: _checkingUpdate ? null : () async {
@@ -709,16 +702,19 @@ class _MoreScreenState extends State<MoreScreen> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.green.withOpacity(0.1),
+                      color: theme.colorScheme.primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: _checkingUpdate
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 24,
                             height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                            ),
                           )
-                        : const Icon(Icons.system_update, color: Colors.green, size: 24),
+                        : Icon(Icons.system_update, color: theme.colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -736,7 +732,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       '新版本 ${_updateInfo!.version}',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.green.shade600,
+                        color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w500,
                       ),
                     )
@@ -764,15 +760,9 @@ class _MoreScreenState extends State<MoreScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
+        color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Material(
         color: Colors.transparent,

@@ -5,6 +5,7 @@ import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/pin_screen.dart';
 import 'services/pin_service.dart';
+import 'theme/app_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -17,24 +18,40 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => AppProvider(),
-      child: MaterialApp(
-        title: 'MoneyFlow',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-          useMaterial3: true,
-          brightness: Brightness.light,
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.blue,
-            brightness: Brightness.dark,
-          ),
-          useMaterial3: true,
-          brightness: Brightness.dark,
-        ),
-        themeMode: ThemeMode.system, // 跟随系统主题
-        home: const SplashScreen(),
+      child: Consumer<AppProvider>(
+        builder: (context, provider, _) {
+          ThemeData lightTheme;
+          ThemeData darkTheme;
+          ThemeMode themeMode;
+
+          if (provider.appThemeMode == 'airbnb') {
+            lightTheme = AppTheme.airbnbLight();
+            darkTheme = AppTheme.airbnbDark();
+          } else {
+            lightTheme = AppTheme.light();
+            darkTheme = AppTheme.dark();
+          }
+
+          switch (provider.appBrightness) {
+            case 'light':
+              themeMode = ThemeMode.light;
+              break;
+            case 'dark':
+              themeMode = ThemeMode.dark;
+              break;
+            default:
+              themeMode = ThemeMode.system;
+          }
+
+          return MaterialApp(
+            title: 'MoneyFlow',
+            debugShowCheckedModeBanner: false,
+            theme: lightTheme,
+            darkTheme: darkTheme,
+            themeMode: themeMode,
+            home: const SplashScreen(),
+          );
+        },
       ),
     );
   }
@@ -97,57 +114,53 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0a0c10), Color(0xFF1a1c20)],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet,
-                  color: Colors.white,
-                  size: 40,
-                ),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary,
+                borderRadius: BorderRadius.circular(24),
               ),
-              const SizedBox(height: 24),
-              const Text(
-                'MoneyFlow',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
+              child: Icon(
+                Icons.account_balance_wallet,
+                color: theme.colorScheme.onPrimary,
+                size: 40,
               ),
-              const SizedBox(height: 48),
-              const CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF60A5FA)),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'MoneyFlow',
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurface,
+                fontFamily: 'Inter',
               ),
-              const SizedBox(height: 16),
-              Text(
-                '正在加载...',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.white.withOpacity(0.5),
-                ),
+            ),
+            const SizedBox(height: 48),
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+              strokeWidth: 2,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              '正在加载...',
+              style: TextStyle(
+                fontSize: 14,
+                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                fontFamily: 'Inter',
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

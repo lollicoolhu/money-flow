@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../utils/responsive.dart';
 import '../services/database_service.dart';
+import '../theme/app_theme.dart';
 import 'dashboard_screen.dart';
 import 'accounts_screen.dart';
 import 'transactions_screen.dart';
@@ -29,12 +30,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _NavItem(icon: Icons.more_horiz, label: '更多'),
   ];
 
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    AccountsScreen(),
-    TransactionsScreen(),
-    SystemLedgerScreen(),
-    MoreScreen(),
+  final List<Widget> _screens = [
+    const DashboardScreen(),
+    const AccountsScreen(),
+    const TransactionsScreen(),
+    const SystemLedgerScreen(),
+    const MoreScreen(),
   ];
 
   void _handleLogout() async {
@@ -150,15 +151,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 侧边栏导航
   Widget _buildSideNav(AppProvider provider, bool isDesktop) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
+    final onPrimaryColor = theme.colorScheme.onPrimary;
+
     return Container(
       width: isDesktop ? 280 : 80,
       decoration: BoxDecoration(
-        color: const Color(0xFF0a0c10),
+        color: isDark ? theme.colorScheme.surface : const Color(0xFF0e0f0c), // Keep dark side nav even in light mode for consistency
         border: Border(
-          right: BorderSide(
-            color: Colors.white.withOpacity(0.1),
-            width: 1,
-          ),
+          right: BorderSide(color: isDark ? theme.dividerColor : const Color(0xFF2a2c2a), width: 1),
         ),
       ),
       child: Column(
@@ -170,18 +173,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Row(
                     children: [
                       Container(
-                        width: 48,
-                        height: 48,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
-                          ),
+                          color: primaryColor,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.account_balance_wallet,
-                          color: Colors.white,
-                          size: 24,
+                          color: onPrimaryColor,
+                          size: 22,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -193,15 +194,17 @@ class _HomeScreenState extends State<HomeScreen> {
                               'MoneyFlow',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'Inter',
                               ),
                             ),
                             Text(
                               '智能收支管家',
                               style: TextStyle(
-                                color: Colors.white54,
+                                color: Color(0xFF868685),
                                 fontSize: 11,
+                                fontFamily: 'Inter',
                               ),
                             ),
                           ],
@@ -211,25 +214,23 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 : Center(
                     child: Container(
-                      width: 48,
-                      height: 48,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
-                        ),
+                        color: primaryColor,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.account_balance_wallet,
-                        color: Colors.white,
-                        size: 24,
+                        color: onPrimaryColor,
+                        size: 22,
                       ),
                     ),
                   ),
           ),
-          
-          const Divider(color: Colors.white12, height: 1),
-          
+
+          const Divider(color: Color(0xFF2a2c2a), height: 1),
+
           // 导航项
           Expanded(
             child: ListView.builder(
@@ -238,32 +239,35 @@ class _HomeScreenState extends State<HomeScreen> {
               itemBuilder: (context, index) {
                 final item = _navItems[index];
                 final isSelected = _selectedIndex == index;
-                
+
                 return Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: isDesktop ? 12 : 8,
-                    vertical: 4,
+                    vertical: 3,
                   ),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () => setState(() => _selectedIndex = index),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
+                      hoverColor: Colors.white.withOpacity(0.05),
                       child: Container(
                         padding: EdgeInsets.symmetric(
-                          horizontal: isDesktop ? 16 : 12,
-                          vertical: 16,
+                          horizontal: isDesktop ? 14 : 10,
+                          vertical: 13,
                         ),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF2563EB).withOpacity(0.15)
+                              ? Colors.white.withOpacity(0.1)
                               : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFF2563EB)
-                                : Colors.transparent,
-                            width: 1,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border(
+                            left: BorderSide(
+                              color: isSelected
+                                  ? primaryColor
+                                  : Colors.transparent,
+                              width: 2,
+                            ),
                           ),
                         ),
                         child: Row(
@@ -271,9 +275,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icon(
                               item.icon,
                               color: isSelected
-                                  ? const Color(0xFF60A5FA)
-                                  : Colors.white54,
-                              size: 24,
+                                  ? primaryColor
+                                  : const Color(0xFF868685),
+                              size: 22,
                             ),
                             if (isDesktop) ...[
                               const SizedBox(width: 12),
@@ -283,11 +287,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                   style: TextStyle(
                                     color: isSelected
                                         ? Colors.white
-                                        : Colors.white70,
-                                    fontSize: 15,
+                                        : const Color(0xFFAAAAAA),
+                                    fontSize: 14,
                                     fontWeight: isSelected
                                         ? FontWeight.w600
-                                        : FontWeight.normal,
+                                        : FontWeight.w400,
+                                    fontFamily: 'Inter',
                                   ),
                                 ),
                               ),
@@ -301,9 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
           ),
-          
-          const Divider(color: Colors.white12, height: 1),
-          
+
+          const Divider(color: Color(0xFF2a2c2a), height: 1),
+
           // 用户信息
           Padding(
             padding: EdgeInsets.all(isDesktop ? 16 : 12),
@@ -314,33 +319,35 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFF2a2c2a)),
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 36,
-                          height: 36,
+                          width: 32,
+                          height: 32,
                           decoration: BoxDecoration(
                             color: provider.currentUser!.username == 'local_user'
-                                ? Colors.amber
-                                : const Color(0xFF60A5FA),
+                                ? const Color(0xFFFFD11A)
+                                : primaryColor,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Center(
                             child: provider.currentUser!.username == 'local_user'
-                                ? const Icon(Icons.smartphone, color: Colors.white, size: 18)
+                                ? const Icon(Icons.smartphone, color: Color(0xFF0e0f0c), size: 16)
                                 : Text(
                                     provider.currentUser!.username[0].toUpperCase(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                                    style: TextStyle(
+                                      color: onPrimaryColor,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                      fontFamily: 'Inter',
                                     ),
                                   ),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,18 +358,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                     : provider.currentUser!.username,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
+                                  fontFamily: 'Inter',
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              Text(
-                                provider.currentUser!.username == 'local_user'
-                                    ? '本地模式'
-                                    : '已登录',
+                              const Text(
+                                '已登录',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.5),
+                                  color: Color(0xFF868685),
                                   fontSize: 11,
+                                  fontFamily: 'Inter',
                                 ),
                               ),
                             ],
@@ -384,17 +391,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildTopBar(AppProvider provider) {
     return Builder(
       builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final primaryColor = theme.colorScheme.primary;
+
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           decoration: BoxDecoration(
-            color: isDark ? Colors.grey.shade900 : Colors.white,
+            color: theme.scaffoldBackgroundColor,
             border: Border(
-              bottom: BorderSide(
-                color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-                width: 1,
-              ),
+              bottom: BorderSide(color: theme.dividerColor, width: 1),
             ),
           ),
           child: Row(
@@ -402,115 +408,103 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 _navItems[_selectedIndex].label,
                 style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0a0c10),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: theme.colorScheme.onSurface,
+                  fontFamily: 'Inter',
                 ),
               ),
               const Spacer(),
               // 隐藏金额开关
               Tooltip(
                 message: provider.hideAmounts ? '显示金额' : '隐藏金额',
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => provider.toggleHideAmounts(),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: provider.hideAmounts
-                            ? Colors.purple.withOpacity(isDark ? 0.2 : 0.1)
-                            : Colors.grey.withOpacity(isDark ? 0.2 : 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        provider.hideAmounts ? Icons.visibility_off : Icons.visibility,
-                        size: 18,
-                        color: provider.hideAmounts
-                            ? Colors.purple.shade700
-                            : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
-                      ),
-                    ),
-                  ),
+                child: _buildIconButton(
+                  icon: provider.hideAmounts ? Icons.visibility_off : Icons.visibility,
+                  color: provider.hideAmounts ? primaryColor : theme.colorScheme.onSurface.withOpacity(0.4),
+                  bgColor: provider.hideAmounts
+                      ? primaryColor.withOpacity(0.1)
+                      : theme.colorScheme.surfaceContainerHighest,
+                  onTap: () => provider.toggleHideAmounts(),
                 ),
               ),
               const SizedBox(width: 8),
-              // 手动同步按钮（仅服务器模式显示）
+              // 手动同步按钮
               if (!DatabaseService.isMock) ...[
                 Tooltip(
                   message: '手动同步',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _isSyncing ? null : _handleSync,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(isDark ? 0.2 : 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: _isSyncing
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
-                                ),
-                              )
-                            : Icon(
-                                Icons.sync,
-                                size: 18,
-                                color: Colors.blue.shade700,
-                              ),
-                      ),
-                    ),
+                  child: _buildIconButton(
+                    icon: Icons.sync,
+                    color: AppColors.positiveGreen,
+                    bgColor: Colors.green.withOpacity(0.1),
+                    onTap: _isSyncing ? null : _handleSync,
+                    isLoading: _isSyncing,
                   ),
                 ),
                 const SizedBox(width: 8),
               ],
-              // 状态指示器 - 简化为图标
+              // 状态指示器
               Tooltip(
                 message: provider.dbStatus == 'connected'
                     ? (DatabaseService.isMock ? '本地模式' : '服务器模式 - 已连接')
                     : provider.dbStatus == 'error'
                         ? '连接错误'
                         : '同步中',
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock 
-                            ? Colors.amber.withOpacity(isDark ? 0.2 : 0.1)
-                            : Colors.green.withOpacity(isDark ? 0.2 : 0.1))
-                        : provider.dbStatus == 'error'
-                            ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
-                            : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(
-                    provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock ? Icons.smartphone : Icons.cloud_done)
-                        : provider.dbStatus == 'error'
-                            ? Icons.cloud_off
-                            : Icons.cloud_sync,
-                    size: 18,
-                    color: provider.dbStatus == 'connected'
-                        ? (DatabaseService.isMock 
-                            ? Colors.amber.shade700
-                            : Colors.green.shade700)
-                        : provider.dbStatus == 'error'
-                            ? Colors.red.shade700
-                            : Colors.amber.shade700,
-                  ),
+                child: _buildIconButton(
+                  icon: provider.dbStatus == 'connected'
+                      ? (DatabaseService.isMock ? Icons.smartphone : Icons.cloud_done)
+                      : provider.dbStatus == 'error'
+                          ? Icons.cloud_off
+                          : Icons.cloud_sync,
+                  color: provider.dbStatus == 'connected'
+                      ? (DatabaseService.isMock
+                          ? AppColors.warningYellow
+                          : AppColors.positiveGreen)
+                      : provider.dbStatus == 'error'
+                          ? AppColors.dangerRed
+                          : AppColors.warningYellow,
+                  bgColor: provider.dbStatus == 'connected'
+                      ? (DatabaseService.isMock
+                          ? Colors.amber.withOpacity(0.1)
+                          : Colors.green.withOpacity(0.1))
+                      : provider.dbStatus == 'error'
+                          ? Colors.red.withOpacity(0.1)
+                          : Colors.amber.withOpacity(0.1),
+                  onTap: null,
                 ),
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildIconButton({
+    required IconData icon,
+    required Color color,
+    required Color bgColor,
+    VoidCallback? onTap,
+    bool isLoading = false,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(9999),
+        ),
+        child: isLoading
+            ? SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(color),
+                ),
+              )
+            : Icon(icon, size: 18, color: color),
+      ),
     );
   }
 
@@ -524,6 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
       destinations: _navItems
           .map((item) => NavigationDestination(
                 icon: Icon(item.icon),
+                selectedIcon: Icon(item.icon, color: AppColors.darkGreen),
                 label: item.label,
               ))
           .toList(),
@@ -532,64 +527,62 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // 手机顶部应用栏
   AppBar _buildMobileAppBar(AppProvider provider) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isLocalUser = provider.currentUser?.username == 'local_user';
-    
+
     return AppBar(
-      titleSpacing: 8,
+      titleSpacing: 12,
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 用图标代替文字标题
           Container(
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
-              ),
-              borderRadius: BorderRadius.circular(8),
+              color: AppColors.wiseGreen,
+              borderRadius: BorderRadius.circular(9),
             ),
             child: const Icon(
               Icons.account_balance_wallet,
-              color: Colors.white,
+              color: AppColors.darkGreen,
               size: 18,
             ),
           ),
           const SizedBox(width: 8),
           if (provider.currentUser != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: isLocalUser 
-                    ? Colors.amber.shade50 
-                    : Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(8),
+                color: isLocalUser
+                    ? const Color(0xFFFFF8E1)
+                    : AppColors.lightMint,
+                borderRadius: BorderRadius.circular(9999),
+                border: Border.all(
+                  color: isLocalUser ? AppColors.warningYellow : AppColors.wiseGreen,
+                  width: 1,
+                ),
               ),
               child: Text(
                 isLocalUser ? '本地' : provider.currentUser!.username,
                 style: TextStyle(
-                  fontSize: 12,
-                  color: isLocalUser 
-                      ? Colors.amber.shade700 
-                      : Colors.blue.shade700,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: isLocalUser ? AppColors.darkGreen : AppColors.darkGreen,
+                  fontFamily: 'Inter',
                 ),
               ),
             ),
         ],
       ),
       actions: [
-        // 隐藏金额开关
         IconButton(
           icon: Icon(
             provider.hideAmounts ? Icons.visibility_off : Icons.visibility,
-            color: provider.hideAmounts ? Colors.purple : null,
+            size: 20,
+            color: provider.hideAmounts ? AppColors.wiseGreen : AppColors.gray,
           ),
           tooltip: provider.hideAmounts ? '显示金额' : '隐藏金额',
           onPressed: () => provider.toggleHideAmounts(),
         ),
-        // 手动同步按钮（仅服务器模式显示）
         if (!DatabaseService.isMock)
           IconButton(
             icon: _isSyncing
@@ -598,32 +591,31 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.wiseGreen),
                     ),
                   )
-                : const Icon(Icons.sync),
+                : const Icon(Icons.sync, size: 20, color: AppColors.positiveGreen),
             tooltip: '手动同步',
             onPressed: _isSyncing ? null : _handleSync,
           ),
-        // 状态指示器图标
         Tooltip(
           message: provider.dbStatus == 'connected'
-              ? (DatabaseService.isMock ? '本地模式' : '服务器模式 - 已连接')
+              ? (DatabaseService.isMock ? '本地模式' : '已连接')
               : provider.dbStatus == 'error'
                   ? '连接错误'
                   : '同步中',
           child: Container(
-            margin: const EdgeInsets.only(right: 8),
+            margin: const EdgeInsets.only(right: 12),
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock 
-                      ? Colors.amber.withOpacity(isDark ? 0.2 : 0.1)
-                      : Colors.green.withOpacity(isDark ? 0.2 : 0.1))
+                  ? (DatabaseService.isMock
+                      ? const Color(0xFFFFF8E1)
+                      : AppColors.lightMint)
                   : provider.dbStatus == 'error'
-                      ? Colors.red.withOpacity(isDark ? 0.2 : 0.1)
-                      : Colors.amber.withOpacity(isDark ? 0.2 : 0.1),
-              borderRadius: BorderRadius.circular(8),
+                      ? const Color(0xFFFFEBEE)
+                      : const Color(0xFFFFF8E1),
+              borderRadius: BorderRadius.circular(9999),
             ),
             child: Icon(
               provider.dbStatus == 'connected'
@@ -631,14 +623,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   : provider.dbStatus == 'error'
                       ? Icons.cloud_off
                       : Icons.cloud_sync,
-              size: 18,
+              size: 16,
               color: provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock 
-                      ? Colors.amber.shade700
-                      : Colors.green.shade700)
+                  ? (DatabaseService.isMock
+                      ? AppColors.warningYellow
+                      : AppColors.positiveGreen)
                   : provider.dbStatus == 'error'
-                      ? Colors.red.shade700
-                      : Colors.amber.shade700,
+                      ? AppColors.dangerRed
+                      : AppColors.warningYellow,
             ),
           ),
         ),

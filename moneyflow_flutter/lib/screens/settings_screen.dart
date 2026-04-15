@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../constants.dart';
+import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -33,7 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('自定义设置'),
@@ -48,6 +49,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _buildThemeSection(isDark),
+          const SizedBox(height: 24),
           _buildSection('支出类别', _expenseCategories, 'expense', isDark),
           const SizedBox(height: 24),
           _buildSection('收入类别', _incomeCategories, 'income', isDark),
@@ -58,19 +61,210 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildThemeSection(bool isDark) {
+    return Consumer<AppProvider>(
+      builder: (context, provider, _) {
+        final theme = Theme.of(context);
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1e201e) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '主题设置',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Theme mode selector
+              const Text(
+                '主题风格',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildThemeModeButton(
+                      context,
+                      'Wise',
+                      'wise',
+                      provider.appThemeMode == 'wise',
+                      isDark,
+                      () => provider.setThemeMode('wise'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildThemeModeButton(
+                      context,
+                      'Airbnb',
+                      'airbnb',
+                      provider.appThemeMode == 'airbnb',
+                      isDark,
+                      () => provider.setThemeMode('airbnb'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // Brightness mode selector
+              const Text(
+                '显示模式',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildBrightnessButton(
+                      context,
+                      '浅色',
+                      Icons.light_mode,
+                      'light',
+                      provider.appBrightness == 'light',
+                      isDark,
+                      () => provider.setBrightness('light'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildBrightnessButton(
+                      context,
+                      '深色',
+                      Icons.dark_mode,
+                      'dark',
+                      provider.appBrightness == 'dark',
+                      isDark,
+                      () => provider.setBrightness('dark'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildBrightnessButton(
+                      context,
+                      '系统',
+                      Icons.brightness_auto,
+                      'system',
+                      provider.appBrightness == 'system',
+                      isDark,
+                      () => provider.setBrightness('system'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildThemeModeButton(
+    BuildContext context,
+    String label,
+    String mode,
+    bool isSelected,
+    bool isDark,
+    VoidCallback onTap,
+  ) {
+    final theme = Theme.of(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? theme.colorScheme.primary : (isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(12),
+          border: isSelected ? null : Border.all(
+            color: isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300,
+          ),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? theme.colorScheme.onPrimary : (isDark ? Colors.white : Colors.black),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrightnessButton(
+    BuildContext context,
+    String label,
+    IconData icon,
+    String brightness,
+    bool isSelected,
+    bool isDark,
+    VoidCallback onTap,
+  ) {
+    final theme = Theme.of(context);
+    final primaryColor = theme.colorScheme.primary;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? primaryColor.withOpacity(0.15)
+              : (isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(12),
+          border: isSelected
+              ? Border.all(color: primaryColor, width: 2)
+              : Border.all(color: isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: isSelected
+                  ? primaryColor
+                  : (isDark ? Colors.white70 : Colors.black54),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: isSelected
+                    ? primaryColor
+                    : (isDark ? Colors.white70 : Colors.black54),
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSection(String title, List<String> items, String type, bool isDark) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
+        color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -88,7 +282,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.add_circle_outline),
-                color: Colors.blue,
+                color: theme.colorScheme.primary,
                 onPressed: () => _showAddCategoryDialog(type),
               ),
             ],
@@ -106,14 +300,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildCategoryChip(String category, String type, bool isDark) {
     final isSystemCategory = category == '坏账/差额调整' || category == '余额同步';
-    
+
     return Chip(
       label: Text(category),
       deleteIcon: isSystemCategory ? null : const Icon(Icons.close, size: 18),
       onDeleted: isSystemCategory ? null : () => _removeCategory(category, type),
-      backgroundColor: isSystemCategory 
-          ? (isDark ? Colors.grey.shade700 : Colors.grey.shade300)
-          : (isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+      backgroundColor: isSystemCategory
+          ? (isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300)
+          : (isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade100),
       labelStyle: TextStyle(
         color: isDark ? Colors.white : Colors.black,
         fontStyle: isSystemCategory ? FontStyle.italic : FontStyle.normal,
@@ -122,18 +316,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildColorSection(String title, List<String> colors, bool isDark) {
+    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
+        color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -151,7 +340,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IconButton(
                 icon: const Icon(Icons.add_circle_outline),
-                color: Colors.blue,
+                color: theme.colorScheme.primary,
                 onPressed: _showAddColorDialog,
               ),
             ],
@@ -178,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           color: color,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+            color: isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300,
             width: 2,
           ),
         ),
@@ -252,7 +441,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _showAddColorDialog() async {
     final controller = TextEditingController();
     String? errorText;
-    
+
     final result = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -287,7 +476,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       errorText = null;
                     } else if (!_isValidColor(value)) {
                       errorText = '无效的颜色格式';
-                    } else if (_accountColors.contains(value.toUpperCase()) || 
+                    } else if (_accountColors.contains(value.toUpperCase()) ||
                                _accountColors.contains(value.toLowerCase())) {
                       errorText = '颜色已存在';
                     } else {
@@ -447,17 +636,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final defaultExpense = List<String>.from(AppConstants.categories['EXPENSE']!);
       final defaultIncome = List<String>.from(AppConstants.categories['INCOME']!);
       final defaultColors = List<String>.from(AppConstants.colors);
-      
+
       await provider.updateExpenseCategories(defaultExpense);
       await provider.updateIncomeCategories(defaultIncome);
       await provider.updateAccountColors(defaultColors);
-      
+
       setState(() {
         _expenseCategories = defaultExpense;
         _incomeCategories = defaultIncome;
         _accountColors = defaultColors;
       });
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('已恢复默认设置')),

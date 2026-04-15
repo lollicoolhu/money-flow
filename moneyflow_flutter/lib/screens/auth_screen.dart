@@ -4,6 +4,7 @@ import '../providers/app_provider.dart';
 import '../services/database_service.dart';
 import '../services/encryption_service.dart';
 import '../models/user.dart';
+import '../theme/app_theme.dart';
 import 'home_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -151,302 +152,397 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF121412) : AppColors.background;
+    final cardBg = isDark ? const Color(0xFF1e201e) : AppColors.background;
+    final textColor = isDark ? Colors.white : AppColors.nearBlack;
+    final mutedColor = isDark ? AppColors.gray : AppColors.gray;
+    final inputFill = isDark ? const Color(0xFF262826) : AppColors.lightSurface.withOpacity(0.5);
+    final borderColor = isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor;
+
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0a0c10), Color(0xFF1a1c20)],
-          ),
-        ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 400),
-              padding: const EdgeInsets.all(32),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.03),
-                borderRadius: BorderRadius.circular(32),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF60A5FA), Color(0xFF818CF8)],
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(Icons.account_balance_wallet, color: Colors.white, size: 32),
+      backgroundColor: bgColor,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 400),
+            padding: const EdgeInsets.all(32),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: borderColor, width: 1),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.ringColor,
+                  blurRadius: 0,
+                  offset: const Offset(0, 0),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Logo
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.wiseGreen,
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'MoneyFlow',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                  child: const Icon(
+                    Icons.account_balance_wallet,
+                    color: AppColors.darkGreen,
+                    size: 32,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '智能收支管家',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white.withOpacity(0.5),
-                    ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'MoneyFlow',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                    fontFamily: 'Inter',
                   ),
-                  const SizedBox(height: 32),
-                  // 服务器模式才显示账户名和密码
-                  if (!_useMockMode) ...[
-                    TextField(
-                      controller: _usernameController,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        labelText: '账户名称',
-                        labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                        filled: true,
-                        fillColor: Colors.white.withOpacity(0.05),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: true,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: InputDecoration(
-                        labelText: '密码',
-                        labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                        filled: true,
-                        fillColor: Colors.white.withOpacity(0.05),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
-                  ],
-                  // 本地模式提示
-                  if (_useMockMode) ...[
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.withOpacity(0.1),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '智能收支管家',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: mutedColor,
+                    fontFamily: 'Inter',
+                  ),
+                ),
+                const SizedBox(height: 32),
+
+                // 服务器模式才显示账户名和密码
+                if (!_useMockMode) ...[
+                  TextField(
+                    controller: _usernameController,
+                    style: TextStyle(color: textColor, fontFamily: 'Inter'),
+                    decoration: InputDecoration(
+                      labelText: '账户名称',
+                      filled: true,
+                      fillColor: inputFill,
+                      border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                        borderSide: BorderSide.none,
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline, color: Colors.amber, size: 20),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '本地模式下数据仅存储在此设备，不会同步到云端',
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.1),
+                      enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.red.withOpacity(0.2)),
+                        borderSide: BorderSide(color: borderColor, width: 1),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              _error!,
-                              style: const TextStyle(color: Colors.red, fontSize: 12),
-                            ),
-                          ),
-                          if (_error!.contains('未找到'))
-                            TextButton(
-                              onPressed: () => setState(() => _isLogin = false),
-                              child: const Text('去注册'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: _loading ? null : _handleSubmit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isDark ? AppColors.wiseGreen : AppColors.nearBlack,
+                          width: 1,
                         ),
                       ),
-                      child: _loading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : Text(
-                              _useMockMode 
-                                  ? '开始使用' 
-                                  : (_isLogin ? '登录' : '创建新账户'),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      _showSettings = !_showSettings;
-                    }),
-                    child: Text(
-                      _showSettings ? '隐藏高级设置' : '高级设置',
-                      style: TextStyle(color: Colors.white.withOpacity(0.5)),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    style: TextStyle(color: textColor, fontFamily: 'Inter'),
+                    decoration: InputDecoration(
+                      labelText: '密码',
+                      filled: true,
+                      fillColor: inputFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: borderColor, width: 1),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: isDark ? AppColors.wiseGreen : AppColors.nearBlack,
+                          width: 1,
+                        ),
+                      ),
                     ),
                   ),
-                  if (_showSettings) ...[
-                    const SizedBox(height: 16),
-                    // 演示模式开关
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: _useMockMode 
-                            ? Colors.amber.withOpacity(0.1)
-                            : Colors.white.withOpacity(0.03),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _useMockMode
-                              ? Colors.amber.withOpacity(0.3)
-                              : Colors.white.withOpacity(0.1),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _useMockMode ? Icons.smartphone : Icons.cloud,
-                            color: _useMockMode ? Colors.amber : Colors.white.withOpacity(0.5),
-                            size: 20,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _useMockMode ? '本地模式' : '服务器模式',
-                                  style: TextStyle(
-                                    color: _useMockMode ? Colors.amber : Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                Text(
-                                  _useMockMode 
-                                      ? '数据存储在本地'
-                                      : '连接到远程服务器同步',
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.5),
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Switch(
-                            value: _useMockMode,
-                            onChanged: (value) {
-                              setState(() => _useMockMode = value);
-                            },
-                            activeColor: Colors.amber,
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!_useMockMode) ...[
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _serverUrlController,
-                        style: const TextStyle(color: Colors.white, fontSize: 12),
-                        onChanged: (_) {
-                          // 输入变化时重置连接状态
-                          setState(() => _serverConnected = null);
-                        },
-                        decoration: InputDecoration(
-                          labelText: '服务器 API 地址',
-                          hintText: 'https://iwaller.2010100.xyz/api',
-                          hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                          labelStyle: TextStyle(color: Colors.white.withOpacity(0.5)),
-                          filled: true,
-                          fillColor: Colors.black.withOpacity(0.2),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          suffixIcon: _testingConnection
-                              ? const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white54,
-                                    ),
-                                  ),
-                                )
-                              : IconButton(
-                                  icon: Icon(
-                                    _serverConnected == null
-                                        ? Icons.wifi_find
-                                        : _serverConnected!
-                                            ? Icons.check_circle
-                                            : Icons.error,
-                                    color: _serverConnected == null
-                                        ? Colors.white54
-                                        : _serverConnected!
-                                            ? Colors.green
-                                            : Colors.red,
-                                  ),
-                                  onPressed: _testConnection,
-                                  tooltip: '测试连接',
-                                ),
-                        ),
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: 16),
-                  // 服务器模式才显示登录/注册切换
-                  if (!_useMockMode)
-                    TextButton(
-                      onPressed: () => setState(() => _isLogin = !_isLogin),
-                      child: Text(
-                        _isLogin ? '还没有账户？立即注册' : '已有账户？立即登录',
-                        style: TextStyle(color: Colors.white.withOpacity(0.7)),
-                      ),
-                    ),
                 ],
-              ),
+
+                // 本地模式提示
+                if (_useMockMode) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFFFFF8E1).withOpacity(0.1)
+                          : const Color(0xFFFFF8E1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.warningYellow.withOpacity(0.3)
+                            : AppColors.warningYellow.withOpacity(0.5),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: AppColors.warningYellow,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '本地模式下数据仅存储在此设备',
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 12,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.dangerRed.withOpacity(0.1)
+                          : AppColors.dangerRed.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.dangerRed.withOpacity(0.3)
+                            : AppColors.dangerRed.withOpacity(0.2),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: TextStyle(
+                              color: AppColors.dangerRed,
+                              fontSize: 12,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                        ),
+                        if (_error!.contains('未找到'))
+                          TextButton(
+                            onPressed: () => setState(() => _isLogin = false),
+                            child: const Text(
+                              '去注册',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 24),
+
+                // 主按钮
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _handleSubmit,
+                    child: _loading
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.darkGreen,
+                              ),
+                            ),
+                          )
+                        : Text(
+                            _useMockMode
+                                ? '开始使用'
+                                : (_isLogin ? '登录' : '创建新账户'),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              fontFamily: 'Inter',
+                            ),
+                          ),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                TextButton(
+                  onPressed: () => setState(() => _showSettings = !_showSettings),
+                  child: Text(
+                    _showSettings ? '隐藏高级设置' : '高级设置',
+                    style: TextStyle(
+                      color: mutedColor,
+                      fontSize: 13,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ),
+
+                if (_showSettings) ...[
+                  const SizedBox(height: 14),
+
+                  // 本地/服务器模式开关
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _useMockMode
+                          ? (isDark
+                              ? AppColors.lightMint.withOpacity(0.1)
+                              : AppColors.lightMint)
+                          : inputFill,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _useMockMode
+                            ? (isDark
+                                ? AppColors.wiseGreen.withOpacity(0.3)
+                                : AppColors.wiseGreen.withOpacity(0.5))
+                            : borderColor,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _useMockMode ? Icons.smartphone : Icons.cloud,
+                          color: _useMockMode
+                              ? AppColors.wiseGreen
+                              : mutedColor,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _useMockMode ? '本地模式' : '服务器模式',
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  fontFamily: 'Inter',
+                                ),
+                              ),
+                              Text(
+                                _useMockMode
+                                    ? '数据存储在本地'
+                                    : '连接到远程服务器',
+                                style: TextStyle(
+                                  color: mutedColor,
+                                  fontSize: 11,
+                                  fontFamily: 'Inter',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _useMockMode,
+                          onChanged: (value) => setState(() => _useMockMode = value),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  if (!_useMockMode) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _serverUrlController,
+                      style: TextStyle(color: textColor, fontSize: 13, fontFamily: 'Inter'),
+                      onChanged: (_) => setState(() => _serverConnected = null),
+                      decoration: InputDecoration(
+                        labelText: '服务器 API 地址',
+                        hintText: 'https://iwaller.2010100.xyz/api',
+                        hintStyle: TextStyle(
+                          color: mutedColor.withOpacity(0.6),
+                          fontSize: 12,
+                        ),
+                        filled: true,
+                        fillColor: inputFill,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(color: borderColor, width: 1),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.wiseGreen : AppColors.nearBlack,
+                            width: 1,
+                          ),
+                        ),
+                        suffixIcon: _testingConnection
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppColors.gray,
+                                  ),
+                                ),
+                              )
+                            : IconButton(
+                                icon: Icon(
+                                  _serverConnected == null
+                                      ? Icons.wifi_find
+                                      : _serverConnected!
+                                          ? Icons.check_circle
+                                          : Icons.error,
+                                  color: _serverConnected == null
+                                      ? mutedColor
+                                      : _serverConnected!
+                                          ? AppColors.positiveGreen
+                                          : AppColors.dangerRed,
+                                ),
+                                onPressed: _testConnection,
+                                tooltip: '测试连接',
+                              ),
+                      ),
+                    ),
+                  ],
+                ],
+
+                const SizedBox(height: 14),
+
+                // 服务器模式才显示登录/注册切换
+                if (!_useMockMode)
+                  TextButton(
+                    onPressed: () => setState(() => _isLogin = !_isLogin),
+                    child: Text(
+                      _isLogin ? '还没有账户？立即注册' : '已有账户？立即登录',
+                      style: TextStyle(
+                        color: mutedColor,
+                        fontSize: 13,
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

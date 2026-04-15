@@ -5,9 +5,8 @@ import 'package:intl/intl.dart';
 import '../providers/app_provider.dart';
 import '../models/transaction.dart';
 import '../models/transaction_type.dart';
-import '../constants.dart';
 import '../utils/responsive.dart';
-import '../utils/amount_formatter.dart';
+import '../theme/app_theme.dart';
 
 const _uuid = Uuid();
 
@@ -103,6 +102,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     onSelectionChanged: (Set<String> newSelection) {
                       setState(() => _filterType = newSelection.first);
                     },
+                    style: SegmentedButton.styleFrom(
+                      selectedBackgroundColor: Theme.of(context).colorScheme.primary,
+                      selectedForegroundColor: Theme.of(context).colorScheme.onPrimary,
+                      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Inter'),
+                    ),
                   ),
                 ),
               ],
@@ -218,7 +222,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                          color: isDark ? AppColors.positiveGreen : AppColors.positiveGreen,
                         ),
                       ),
                       const SizedBox(width: 24),
@@ -234,7 +238,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                          color: isDark ? AppColors.dangerRed : AppColors.dangerRed,
                         ),
                       ),
                       const SizedBox(width: 24),
@@ -352,7 +356,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 '收 ¥${stats['income']!.toStringAsFixed(0)}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                                  color: isDark ? AppColors.positiveGreen : AppColors.positiveGreen,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -360,7 +364,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 '支 ¥${stats['expense']!.toStringAsFixed(0)}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                                  color: isDark ? AppColors.dangerRed : AppColors.dangerRed,
                                 ),
                               ),
                             ],
@@ -549,8 +553,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: totalAmount >= 0 
-                          ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
-                          : (isDark ? Colors.red.shade300 : Colors.red.shade700),
+                          ? (isDark ? AppColors.positiveGreen : AppColors.positiveGreen)
+                          : (isDark ? AppColors.dangerRed : AppColors.dangerRed),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -756,9 +760,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: tx.type == TransactionType.income
-                          ? (isDark ? Colors.green.shade900.withOpacity(0.5) : Colors.green.shade50)
+                          ? (isDark ? AppColors.positiveGreen.withOpacity(0.5) : AppColors.lightMint)
                           : tx.type == TransactionType.expense
-                              ? (isDark ? Colors.red.shade900.withOpacity(0.5) : Colors.red.shade50)
+                              ? (isDark ? AppColors.dangerRed.withOpacity(0.5) : const Color(0xFFFFEBEE))
                               : (isDark ? Colors.blue.shade900.withOpacity(0.5) : Colors.blue.shade50),
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -768,9 +772,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: tx.type == TransactionType.income
-                            ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
+                            ? (isDark ? AppColors.positiveGreen : AppColors.positiveGreen)
                             : tx.type == TransactionType.expense
-                                ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
+                                ? (isDark ? AppColors.dangerRed : AppColors.dangerRed)
                                 : (isDark ? Colors.blue.shade300 : Colors.blue.shade700),
                       ),
                     ),
@@ -814,9 +818,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
                       color: tx.type == TransactionType.income
-                          ? (isDark ? Colors.green.shade400 : Colors.green)
+                          ? (isDark ? AppColors.positiveGreen : AppColors.positiveGreen)
                           : tx.type == TransactionType.expense
-                              ? (isDark ? Colors.red.shade400 : Colors.red)
+                              ? (isDark ? AppColors.dangerRed : AppColors.dangerRed)
                               : (isDark ? Colors.blue.shade400 : Colors.blue),
                     ),
                   ),
@@ -962,8 +966,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
                       color: totalAmount >= 0 
-                          ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
-                          : (isDark ? Colors.red.shade300 : Colors.red.shade700),
+                          ? (isDark ? AppColors.positiveGreen : AppColors.positiveGreen)
+                          : (isDark ? AppColors.dangerRed : AppColors.dangerRed),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1051,9 +1055,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           ? Icons.arrow_upward
                           : Icons.swap_horiz,
                   color: tx.type == TransactionType.income
-                      ? Colors.green
+                      ? AppColors.positiveGreen
                       : tx.type == TransactionType.expense
-                          ? Colors.red
+                          ? AppColors.dangerRed
                           : Colors.blue,
                   size: 20,
                 ),
@@ -1075,16 +1079,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: tx.type == TransactionType.income
-                    ? Colors.green.shade50
+                    ? AppColors.lightMint
                     : tx.type == TransactionType.expense
-                        ? Colors.red.shade50
+                        ? const Color(0xFFFFEBEE)
                         : Colors.blue.shade50,
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   color: tx.type == TransactionType.income
-                      ? Colors.green.shade200
+                      ? AppColors.lightMint
                       : tx.type == TransactionType.expense
-                          ? Colors.red.shade200
+                          ? const Color(0xFFFFCDD2)
                           : Colors.blue.shade200,
                 ),
               ),
@@ -1094,9 +1098,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   fontSize: 11,
                   fontWeight: FontWeight.bold,
                   color: tx.type == TransactionType.income
-                      ? Colors.green.shade700
+                      ? AppColors.positiveGreen
                       : tx.type == TransactionType.expense
-                          ? Colors.red.shade700
+                          ? AppColors.dangerRed
                           : Colors.blue.shade700,
                 ),
               ),
@@ -1199,9 +1203,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: tx.type == TransactionType.income
-                    ? Colors.green
+                    ? AppColors.positiveGreen
                     : tx.type == TransactionType.expense
-                        ? Colors.red
+                        ? AppColors.dangerRed
                         : Colors.blue,
               ),
             ),
@@ -1232,7 +1236,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         tooltip: '编辑',
                       ),
                       IconButton(
-                        icon: const Icon(Icons.delete, size: 18, color: Colors.red),
+                        icon: const Icon(Icons.delete, size: 18, color: AppColors.dangerRed),
                         onPressed: () => _confirmDelete(context, tx.id),
                         tooltip: '删除',
                       ),
@@ -1306,9 +1310,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 ? Icons.arrow_upward
                                 : Icons.swap_horiz,
                         color: tx.type == TransactionType.income
-                            ? Colors.green
+                            ? AppColors.positiveGreen
                             : tx.type == TransactionType.expense
-                                ? Colors.red
+                                ? AppColors.dangerRed
                                 : Colors.blue,
                         size: 20,
                       ),
@@ -1330,16 +1334,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: tx.type == TransactionType.income
-                          ? Colors.green.shade50
+                          ? AppColors.lightMint
                           : tx.type == TransactionType.expense
-                              ? Colors.red.shade50
+                              ? const Color(0xFFFFEBEE)
                               : Colors.blue.shade50,
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                         color: tx.type == TransactionType.income
-                            ? Colors.green.shade200
+                            ? AppColors.lightMint
                             : tx.type == TransactionType.expense
-                                ? Colors.red.shade200
+                                ? const Color(0xFFFFCDD2)
                                 : Colors.blue.shade200,
                       ),
                     ),
@@ -1349,9 +1353,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: tx.type == TransactionType.income
-                            ? Colors.green.shade700
+                            ? AppColors.positiveGreen
                             : tx.type == TransactionType.expense
-                                ? Colors.red.shade700
+                                ? AppColors.dangerRed
                                 : Colors.blue.shade700,
                       ),
                     ),
@@ -1435,9 +1439,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           color: tx.type == TransactionType.income
-                              ? Colors.green.shade600
+                              ? AppColors.positiveGreen
                               : tx.type == TransactionType.expense
-                                  ? Colors.red.shade600
+                                  ? AppColors.dangerRed
                                   : Colors.grey.shade600,
                           fontFamily: 'monospace',
                         ),
@@ -1470,9 +1474,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: tx.type == TransactionType.income
-                          ? Colors.green
+                          ? AppColors.positiveGreen
                           : tx.type == TransactionType.expense
-                              ? Colors.red
+                              ? AppColors.dangerRed
                               : Colors.blue,
                     ),
                   ),
@@ -1510,7 +1514,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       // 系统交易不显示删除按钮
                       if (tx.category != '余额同步' && tx.category != '坏账/差额调整')
                         IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                          icon: const Icon(Icons.delete, color: AppColors.dangerRed, size: 18),
                           onPressed: () => _confirmDelete(context, tx.id),
                           tooltip: '删除',
                         ),
@@ -1623,7 +1627,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.dangerRed,
               foregroundColor: Colors.white,
             ),
             child: const Text('删除'),
@@ -2029,7 +2033,7 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                     _buildActionButton(
                       icon: Icons.delete,
                       label: '删除交易',
-                      color: Colors.red,
+                      color: AppColors.dangerRed,
                       onPressed: () => _showDeleteDialog(context),
                     ),
                   ],
@@ -2071,9 +2075,9 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
             height: 80,
             decoration: BoxDecoration(
               color: currentTx.type == TransactionType.income
-                  ? Colors.green.withOpacity(0.1)
+                  ? AppColors.positiveGreen.withOpacity(0.1)
                   : currentTx.type == TransactionType.expense
-                      ? Colors.red.withOpacity(0.1)
+                      ? AppColors.dangerRed.withOpacity(0.1)
                       : Colors.blue.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
@@ -2084,9 +2088,9 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                       ? Icons.arrow_upward
                       : Icons.swap_horiz,
               color: currentTx.type == TransactionType.income
-                  ? Colors.green
+                  ? AppColors.positiveGreen
                   : currentTx.type == TransactionType.expense
-                      ? Colors.red
+                      ? AppColors.dangerRed
                       : Colors.blue,
               size: 40,
             ),
@@ -2100,9 +2104,9 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
               fontSize: 36,
               fontWeight: FontWeight.bold,
               color: currentTx.type == TransactionType.income
-                  ? Colors.green
+                  ? AppColors.positiveGreen
                   : currentTx.type == TransactionType.expense
-                      ? Colors.red
+                      ? AppColors.dangerRed
                       : Colors.blue,
             ),
           ),
@@ -2113,16 +2117,16 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: currentTx.type == TransactionType.income
-                  ? Colors.green.shade50
+                  ? AppColors.lightMint
                   : currentTx.type == TransactionType.expense
-                      ? Colors.red.shade50
+                      ? const Color(0xFFFFEBEE)
                       : Colors.blue.shade50,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: currentTx.type == TransactionType.income
-                    ? Colors.green.shade200
+                    ? AppColors.lightMint
                     : currentTx.type == TransactionType.expense
-                        ? Colors.red.shade200
+                        ? const Color(0xFFFFCDD2)
                         : Colors.blue.shade200,
               ),
             ),
@@ -2132,9 +2136,9 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
                 color: currentTx.type == TransactionType.income
-                    ? Colors.green.shade700
+                    ? AppColors.positiveGreen
                     : currentTx.type == TransactionType.expense
-                        ? Colors.red.shade700
+                        ? AppColors.dangerRed
                         : Colors.blue.shade700,
               ),
             ),
@@ -2240,7 +2244,7 @@ class _TransactionDetailPageState extends State<_TransactionDetailPage> {
               Navigator.pop(context); // 关闭详情页
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.dangerRed,
               foregroundColor: Colors.white,
             ),
             child: const Text('删除'),

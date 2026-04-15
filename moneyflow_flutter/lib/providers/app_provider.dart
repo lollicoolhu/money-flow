@@ -21,6 +21,11 @@ class AppProvider with ChangeNotifier {
   String _dbStatus = 'connected';
   bool _hideAmounts = false;
 
+  // Theme settings: 'wise' or 'airbnb'
+  String _appThemeMode = 'wise';
+  // Brightness: 'light', 'dark', or 'system'
+  String _appBrightness = 'system';
+
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
   List<Transaction> get transactions => _transactions;
@@ -30,6 +35,8 @@ class AppProvider with ChangeNotifier {
   bool get isDataLoaded => _isDataLoaded;
   String get dbStatus => _dbStatus;
   bool get hideAmounts => _hideAmounts;
+  String get appThemeMode => _appThemeMode;
+  String get appBrightness => _appBrightness;
 
   void toggleHideAmounts() async {
     _hideAmounts = !_hideAmounts;
@@ -45,10 +52,38 @@ class AppProvider with ChangeNotifier {
     _hideAmounts = prefs.getBool('MF_HIDE_AMOUNTS') ?? false;
   }
 
+  // ==================== 主题设置管理 ====================
+
+  /// 设置主题模式 (wise / airbnb)
+  Future<void> setThemeMode(String mode) async {
+    if (mode != 'wise' && mode != 'airbnb') return;
+    _appThemeMode = mode;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('MF_THEME_MODE', mode);
+  }
+
+  /// 设置亮度模式 (light / dark / system)
+  Future<void> setBrightness(String brightness) async {
+    if (brightness != 'light' && brightness != 'dark' && brightness != 'system') return;
+    _appBrightness = brightness;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('MF_BRIGHTNESS', brightness);
+  }
+
+  /// 加载主题设置
+  Future<void> _loadThemeSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    _appThemeMode = prefs.getString('MF_THEME_MODE') ?? 'wise';
+    _appBrightness = prefs.getString('MF_BRIGHTNESS') ?? 'system';
+  }
+
   /// 初始化并尝试自动登录
   Future<bool> tryAutoLogin() async {
     // 先加载本地设置
     await _loadHideAmountsSetting();
+    await _loadThemeSettings();
     await DatabaseService.initialize();
     
     try {
