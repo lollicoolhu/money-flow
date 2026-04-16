@@ -66,6 +66,14 @@ class AppColors {
   static const Color airbnbDarkSurface = Color(0xFF1a1a1a);
   static const Color airbnbDarkCard = Color(0xFF262626);
   static const Color airbnbDarkBorder = Color(0xFF3d3d3d);
+
+  // ==================== Kinetic Vault 主题颜色 ====================
+  static const Color kineticFinancialSlate = Color(0xFF003EC7);
+  static const Color kineticWarmBlue = Color(0xFF0052FF);
+  static const Color kineticDeepSlate = Color(0xFF0B1C30);
+  static const Color kineticScaffoldBg = Color(0xFFF8F9FF);
+  static const Color kineticContainerLow = Color(0xFFEFF4FF);
+  static const Color kineticCardWhite = Color(0xFFFFFFFF);
 }
 
 /// 应用主题
