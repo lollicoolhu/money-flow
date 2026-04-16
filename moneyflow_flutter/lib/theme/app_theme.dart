@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 /// Wise 设计系统颜色常量
 class AppColors {
@@ -1102,6 +1103,135 @@ class AppTheme {
         labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Color(0xFFe8e8e8), fontFamily: 'Inter'),
         labelSmall: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFFb0b0b0), fontFamily: 'Inter'),
       ),
+    );
+  }
+
+  // ==================== Kinetic Vault 主题 ====================
+
+  static ThemeData premiumLedger() {
+    final baseTextTheme = TextTheme(
+      displayLarge: GoogleFonts.manrope(
+        fontSize: 48,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.02,
+        color: AppColors.kineticDeepSlate,
+      ),
+      displayMedium: GoogleFonts.manrope(
+        fontSize: 36,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.02,
+        color: AppColors.kineticDeepSlate,
+      ),
+      displaySmall: GoogleFonts.manrope(
+        fontSize: 32,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.02,
+        color: AppColors.kineticDeepSlate,
+      ),
+      headlineLarge: GoogleFonts.manrope(
+        fontSize: 28,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.02,
+        color: AppColors.kineticDeepSlate,
+      ),
+      headlineMedium: GoogleFonts.manrope(
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.02,
+        color: AppColors.kineticDeepSlate,
+      ),
+      headlineSmall: GoogleFonts.manrope(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.02,
+        color: AppColors.kineticDeepSlate,
+      ),
+      titleLarge: GoogleFonts.inter(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColors.kineticDeepSlate,
+      ),
+      titleMedium: GoogleFonts.inter(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: AppColors.kineticDeepSlate,
+      ),
+      titleSmall: GoogleFonts.inter(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: AppColors.kineticDeepSlate,
+      ),
+      bodyLarge: GoogleFonts.inter(
+        fontSize: 16,
+        fontWeight: FontWeight.w400,
+        color: AppColors.kineticDeepSlate,
+      ),
+      bodyMedium: GoogleFonts.inter(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        color: AppColors.kineticDeepSlate,
+      ),
+      bodySmall: GoogleFonts.inter(
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        color: AppColors.kineticDeepSlate.withOpacity(0.6),
+      ),
+      labelLarge: GoogleFonts.inter(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: AppColors.kineticDeepSlate,
+      ),
+      labelSmall: GoogleFonts.plusJakartaSans(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        color: AppColors.kineticDeepSlate.withOpacity(0.5),
+      ),
+    );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: const ColorScheme(
+        brightness: Brightness.light,
+        primary: AppColors.kineticFinancialSlate,
+        onPrimary: Colors.white,
+        primaryContainer: AppColors.kineticContainerLow,
+        onPrimaryContainer: AppColors.kineticFinancialSlate,
+        secondary: AppColors.kineticWarmBlue,
+        onSecondary: Colors.white,
+        surface: AppColors.kineticScaffoldBg,
+        onSurface: AppColors.kineticDeepSlate,
+        surfaceContainerLowest: AppColors.kineticCardWhite,
+        error: Color(0xFFD32F2F),
+        onError: Colors.white,
+        outline: Color(0xFFE0E0E0),
+      ),
+      scaffoldBackgroundColor: AppColors.kineticScaffoldBg,
+      cardTheme: CardTheme(
+        elevation: 0,
+        color: AppColors.kineticCardWhite,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(32),
+        ),
+        margin: EdgeInsets.zero,
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        elevation: 0,
+        backgroundColor: AppColors.kineticScaffoldBg,
+        surfaceTintColor: Colors.transparent,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.kineticScaffoldBg,
+        foregroundColor: AppColors.kineticDeepSlate,
+        elevation: 0,
+        centerTitle: false,
+        titleTextStyle: GoogleFonts.manrope(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.kineticDeepSlate,
+        ),
+      ),
+      textTheme: baseTextTheme,
     );
   }
 }

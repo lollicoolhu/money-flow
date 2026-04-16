@@ -24,7 +24,10 @@ class MyApp extends StatelessWidget {
           ThemeData darkTheme;
           ThemeMode themeMode;
 
-          if (provider.appThemeMode == 'airbnb') {
+          if (provider.appThemeMode == 'premium') {
+            lightTheme = AppTheme.premiumLedger();
+            darkTheme = AppTheme.premiumLedger();
+          } else if (provider.appThemeMode == 'airbnb') {
             lightTheme = AppTheme.airbnbLight();
             darkTheme = AppTheme.airbnbDark();
           } else {

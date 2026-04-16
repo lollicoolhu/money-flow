@@ -54,9 +54,9 @@ class AppProvider with ChangeNotifier {
 
   // ==================== 主题设置管理 ====================
 
-  /// 设置主题模式 (wise / airbnb)
+  /// 设置主题模式 (wise / airbnb / premium)
   Future<void> setThemeMode(String mode) async {
-    if (mode != 'wise' && mode != 'airbnb') return;
+    if (mode != 'wise' && mode != 'airbnb' && mode != 'premium') return;
     _appThemeMode = mode;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
