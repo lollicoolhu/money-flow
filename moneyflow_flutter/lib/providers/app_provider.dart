@@ -31,7 +31,24 @@ class AppProvider with ChangeNotifier {
 
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
+  List<Account> get ledgerAccounts =>
+      _accounts.where((account) => account.includeInTotal).toList();
   List<Transaction> get transactions => _transactions;
+  List<Transaction> get ledgerTransactions {
+    final ledgerAccountIds =
+        ledgerAccounts.map((account) => account.id).toSet();
+    return _transactions.where((transaction) {
+      if (transaction.type == TransactionType.transfer) {
+        return ledgerAccountIds.contains(transaction.accountId) ||
+            (transaction.toAccountId != null &&
+                ledgerAccountIds.contains(transaction.toAccountId));
+      }
+      return ledgerAccountIds.contains(transaction.accountId);
+    }).toList();
+  }
+
+  double get totalLedgerBalance =>
+      ledgerAccounts.fold<double>(0, (sum, account) => sum + account.balance);
   List<String> get expenseCategories => _expenseCategories;
   List<String> get incomeCategories => _incomeCategories;
   List<String> get accountColors => _accountColors;
@@ -534,6 +551,7 @@ class AppProvider with ChangeNotifier {
         balance: account.balance,
         recordedBalance: account.recordedBalance,
         color: account.color,
+        includeInTotal: account.includeInTotal,
       ));
       existingAccountIds.add(newId);
     }
@@ -577,8 +595,7 @@ class AppProvider with ChangeNotifier {
     return {
       'accountCount': _accounts.length,
       'transactionCount': _transactions.length,
-      'totalBalance':
-          _accounts.fold<double>(0, (sum, acc) => sum + acc.balance),
+      'totalBalance': totalLedgerBalance,
       'dateRange': _getDateRange(),
       'categories': _getCategories(),
     };

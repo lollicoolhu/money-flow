@@ -73,6 +73,16 @@ void main() {
       expect(_balance(replaced, 'bank'), 65);
     });
 
+    test('preserves includeInTotal when updating account fields', () {
+      final updated = LedgerService.updateAccount(
+        _account('cash', 100, includeInTotal: false),
+        {'name': 'Pocket Cash'},
+      );
+
+      expect(updated.name, 'Pocket Cash');
+      expect(updated.includeInTotal, isFalse);
+    });
+
     test('settles recorded balances and creates adjustment transactions', () {
       final accounts = [
         _account('cash', 100, recordedBalance: 95),
@@ -99,7 +109,12 @@ void main() {
   });
 }
 
-Account _account(String id, double balance, {double? recordedBalance}) {
+Account _account(
+  String id,
+  double balance, {
+  double? recordedBalance,
+  bool includeInTotal = true,
+}) {
   return Account(
     id: id,
     name: id,
@@ -107,6 +122,7 @@ Account _account(String id, double balance, {double? recordedBalance}) {
     balance: balance,
     recordedBalance: recordedBalance,
     color: '#000000',
+    includeInTotal: includeInTotal,
   );
 }
 

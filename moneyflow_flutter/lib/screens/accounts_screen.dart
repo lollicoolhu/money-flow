@@ -224,6 +224,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              if (!account.includeInTotal) ...[
+                                const SizedBox(width: 6),
+                                Tooltip(
+                                  message: '不计入总账',
+                                  child: Icon(
+                                    Icons.remove_circle_outline,
+                                    size: 15,
+                                    color: mutedColor,
+                                  ),
+                                ),
+                              ],
                               if (isPending) ...[
                                 const SizedBox(width: 6),
                                 Container(
@@ -346,7 +357,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '坏账 -¥${badDebt.toStringAsFixed(0)}',
+                              '调减 -¥${badDebt.toStringAsFixed(0)}',
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
@@ -364,7 +375,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              '收益 +¥${syncGain.toStringAsFixed(0)}',
+                              '调增 +¥${syncGain.toStringAsFixed(0)}',
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
@@ -680,6 +691,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     String selectedType = account?.type ?? AppConstants.accountTypes[0];
     String selectedColor = account?.color ??
         (accountColors.isNotEmpty ? accountColors[0] : '#9fe870');
+    bool includeInTotal = account?.includeInTotal ?? true;
 
     if (account != null && !accountColors.contains(selectedColor)) {
       accountColors.add(selectedColor);
@@ -725,6 +737,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   ),
                   keyboardType: TextInputType.number,
                   enabled: account == null,
+                ),
+                const SizedBox(height: 16),
+                SwitchListTile.adaptive(
+                  value: includeInTotal,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('计入总账'),
+                  subtitle: const Text('关闭后，该账户不参与总净资产和全局收支统计'),
+                  onChanged: (value) => setState(() => includeInTotal = value),
                 ),
                 const SizedBox(height: 16),
                 const Text('颜色',
@@ -779,6 +799,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           type: selectedType,
                           balance: double.tryParse(balanceController.text) ?? 0,
                           color: selectedColor,
+                          includeInTotal: includeInTotal,
                         ),
                       );
                 } else {
@@ -786,6 +807,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     'name': nameController.text,
                     'type': selectedType,
                     'color': selectedColor,
+                    'includeInTotal': includeInTotal,
                   });
                 }
                 Navigator.pop(context);
@@ -1116,6 +1138,28 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
               ),
             ),
           ),
+          if (!currentAccount.includeInTotal) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color:
+                      isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300,
+                ),
+              ),
+              child: Text(
+                '不计入总账',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1152,11 +1196,20 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
               '¥${currentAccount.balance.toStringAsFixed(2)}',
               isDark,
             ),
+            const Divider(height: 24),
+            _buildInfoRow(
+              currentAccount.includeInTotal
+                  ? Icons.account_balance
+                  : Icons.remove_circle_outline,
+              '总账计算',
+              currentAccount.includeInTotal ? '计入总账' : '不计入总账',
+              isDark,
+            ),
             if (currentBadDebt > 0) ...[
               const Divider(height: 24),
               _buildInfoRow(
                 Icons.trending_down,
-                '历史累计坏账',
+                '历史累计调减',
                 '¥${currentBadDebt.toStringAsFixed(2)}',
                 isDark,
                 valueColor: AppColors.dangerRed,
@@ -1166,7 +1219,7 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
               const Divider(height: 24),
               _buildInfoRow(
                 Icons.trending_up,
-                '历史累计收益',
+                '历史累计调增',
                 '¥${currentSyncGain.toStringAsFixed(2)}',
                 isDark,
                 valueColor: AppColors.positiveGreen,

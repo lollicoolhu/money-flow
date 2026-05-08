@@ -9,12 +9,12 @@ import '../models/transaction.dart';
 import '../models/transaction_type.dart';
 
 // 条件导入 Web 特定实现
-import 'backup_service_web.dart' if (dart.library.io) 'backup_service_stub.dart';
+import 'backup_service_web.dart'
+    if (dart.library.io) 'backup_service_stub.dart';
 
 /// 备份和恢复服务
 /// 支持导出和导入明文 JSON 格式的数据
 class BackupService {
-  
   /// 创建备份数据
   static Map<String, dynamic> createBackupData({
     required List<Account> accounts,
@@ -39,7 +39,9 @@ class BackupService {
       'statistics': {
         'accountCount': accounts.length,
         'transactionCount': transactions.length,
-        'totalBalance': accounts.fold<double>(0, (sum, acc) => sum + acc.balance),
+        'totalBalance': accounts
+            .where((account) => account.includeInTotal)
+            .fold<double>(0, (sum, acc) => sum + acc.balance),
       },
     };
   }
@@ -48,11 +50,11 @@ class BackupService {
   static BackupData parseBackupData(Map<String, dynamic> json) {
     try {
       final data = json['data'] as Map<String, dynamic>;
-      
+
       final accounts = (data['accounts'] as List)
           .map((a) => Account.fromJson(a as Map<String, dynamic>))
           .toList();
-      
+
       final transactions = (data['transactions'] as List)
           .map((t) => Transaction.fromJson(t as Map<String, dynamic>))
           .toList();
@@ -61,7 +63,7 @@ class BackupService {
       List<String>? expenseCategories;
       List<String>? incomeCategories;
       List<String>? accountColors;
-      
+
       if (data['expenseCategories'] != null) {
         expenseCategories = List<String>.from(data['expenseCategories']);
       }
@@ -109,7 +111,8 @@ class BackupService {
       );
 
       final jsonString = const JsonEncoder.withIndent('  ').convert(backupData);
-      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.')[0];
+      final timestamp =
+          DateTime.now().toIso8601String().replaceAll(':', '-').split('.')[0];
       final filename = 'moneyflow_backup_$timestamp.json';
 
       if (kIsWeb) {
@@ -118,7 +121,8 @@ class BackupService {
       } else if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         // 移动平台：使用分享功能
         return await _exportForMobile(jsonString, filename);
-      } else if (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+      } else if (!kIsWeb &&
+          (Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
         // 桌面平台：保存到用户选择的位置
         return await _exportForDesktop(jsonString, filename);
       } else {
@@ -136,7 +140,8 @@ class BackupService {
   }
 
   /// 移动平台导出
-  static Future<String> _exportForMobile(String content, String filename) async {
+  static Future<String> _exportForMobile(
+      String content, String filename) async {
     final directory = await getTemporaryDirectory();
     final file = File('${directory.path}/$filename');
     await file.writeAsString(content);
@@ -151,7 +156,8 @@ class BackupService {
   }
 
   /// 桌面平台导出
-  static Future<String> _exportForDesktop(String content, String filename) async {
+  static Future<String> _exportForDesktop(
+      String content, String filename) async {
     final result = await FilePicker.platform.saveFile(
       dialogTitle: '保存备份文件',
       fileName: filename,
@@ -316,11 +322,14 @@ class BackupData {
 
   /// 获取统计信息
   Map<String, dynamic> getStatistics() {
-    return statistics ?? {
-      'accountCount': accounts.length,
-      'transactionCount': transactions.length,
-      'totalBalance': accounts.fold<double>(0, (sum, acc) => sum + acc.balance),
-    };
+    return statistics ??
+        {
+          'accountCount': accounts.length,
+          'transactionCount': transactions.length,
+          'totalBalance': accounts
+              .where((account) => account.includeInTotal)
+              .fold<double>(0, (sum, acc) => sum + acc.balance),
+        };
   }
 
   /// 检查数据完整性

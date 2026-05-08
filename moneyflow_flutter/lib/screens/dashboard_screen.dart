@@ -30,7 +30,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final transactions = provider.transactions;
+    final transactions = provider.ledgerTransactions;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     // 计算选定年度的收支数据

@@ -39,6 +39,7 @@ class LedgerService {
           ? fields['recordedBalance']
           : account.recordedBalance,
       color: fields['color'] ?? account.color,
+      includeInTotal: fields['includeInTotal'] ?? account.includeInTotal,
     );
   }
 
@@ -126,6 +127,7 @@ class LedgerService {
     double? balance,
     Object? recordedBalance = _sentinel,
     String? color,
+    bool? includeInTotal,
   }) {
     return Account(
       id: account.id,
@@ -136,6 +138,7 @@ class LedgerService {
           ? account.recordedBalance
           : recordedBalance as double?,
       color: color ?? account.color,
+      includeInTotal: includeInTotal ?? account.includeInTotal,
     );
   }
 

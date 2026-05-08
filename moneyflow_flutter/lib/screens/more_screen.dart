@@ -102,12 +102,14 @@ class _MoreScreenState extends State<MoreScreen> {
             Text('当前版本: $_currentVersion'),
             if (info.releaseNotes != null && info.releaseNotes!.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text('更新内容:', style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text('更新内容:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               Container(
                 constraints: const BoxConstraints(maxHeight: 150),
                 child: SingleChildScrollView(
-                  child: Text(info.releaseNotes!, style: const TextStyle(fontSize: 13)),
+                  child: Text(info.releaseNotes!,
+                      style: const TextStyle(fontSize: 13)),
                 ),
               ),
             ],
@@ -149,10 +151,9 @@ class _MoreScreenState extends State<MoreScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final accounts = provider.accounts;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final totalBalance = accounts.fold<double>(0, (sum, acc) => sum + acc.balance);
+    final totalBalance = provider.totalLedgerBalance;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -224,7 +225,8 @@ class _MoreScreenState extends State<MoreScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.dangerRed),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: AppColors.dangerRed),
             child: const Text('退出'),
           ),
         ],
@@ -282,7 +284,8 @@ class _MoreScreenState extends State<MoreScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
+        border: Border.all(
+            color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Column(
         children: [
@@ -296,7 +299,9 @@ class _MoreScreenState extends State<MoreScreen> {
             isDark: isDark,
           ),
           if (_pinEnabled) ...[
-            Divider(height: 1, color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
+            Divider(
+                height: 1,
+                color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
             // 修改 PIN
             _buildActionItem(
               icon: Icons.edit,
@@ -306,7 +311,10 @@ class _MoreScreenState extends State<MoreScreen> {
             ),
             // 生物识别（仅在支持时显示）
             if (_biometricAvailable && PinService.isBiometricSupported) ...[
-              Divider(height: 1, color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
+              Divider(
+                  height: 1,
+                  color:
+                      isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
               _buildSwitchItem(
                 icon: Icons.fingerprint,
                 title: '生物识别',
@@ -372,7 +380,8 @@ class _MoreScreenState extends State<MoreScreen> {
       // 开启前先检测设备是否支持
       final isSupported = await BiometricService.isDeviceSupported();
       final canCheck = await BiometricService.canCheckBiometrics();
-      final availableBiometrics = await BiometricService.getAvailableBiometrics();
+      final availableBiometrics =
+          await BiometricService.getAvailableBiometrics();
 
       if (!isSupported || !canCheck || availableBiometrics.isEmpty) {
         if (mounted) {
@@ -533,7 +542,10 @@ class _MoreScreenState extends State<MoreScreen> {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isPositive
-              ? [theme.colorScheme.primary, theme.colorScheme.primary.withOpacity(0.7)]
+              ? [
+                  theme.colorScheme.primary,
+                  theme.colorScheme.primary.withOpacity(0.7)
+                ]
               : [Colors.orange.shade600, Colors.orange.shade800],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -541,7 +553,8 @@ class _MoreScreenState extends State<MoreScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: (isPositive ? theme.colorScheme.primary : Colors.orange).withOpacity(0.3),
+            color: (isPositive ? theme.colorScheme.primary : Colors.orange)
+                .withOpacity(0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -577,7 +590,7 @@ class _MoreScreenState extends State<MoreScreen> {
                       ),
                     ),
                     Text(
-                      '所有账户余额总和',
+                      '计入总账账户余额总和',
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.white54,
@@ -619,7 +632,8 @@ class _MoreScreenState extends State<MoreScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
+        border: Border.all(
+            color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Column(
         children: [
@@ -634,7 +648,8 @@ class _MoreScreenState extends State<MoreScreen> {
                     color: Colors.purple.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.info_outline, color: Colors.purple, size: 24),
+                  child: const Icon(Icons.info_outline,
+                      color: Colors.purple, size: 24),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -654,7 +669,9 @@ class _MoreScreenState extends State<MoreScreen> {
                         '版本 $_currentVersion · ${UpdateService.getPlatformName()}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                          color: isDark
+                              ? Colors.grey.shade400
+                              : Colors.grey.shade600,
                         ),
                       ),
                     ],
@@ -662,39 +679,47 @@ class _MoreScreenState extends State<MoreScreen> {
                 ),
                 if (_updateInfo != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: AppColors.dangerRed,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
                       '有更新',
-                      style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold),
                     ),
                   ),
               ],
             ),
           ),
-          Divider(height: 1, color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
+          Divider(
+              height: 1,
+              color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade200),
           // 检查更新按钮
           InkWell(
-            onTap: _checkingUpdate ? null : () async {
-              setState(() => _checkingUpdate = true);
-              final info = await UpdateService.checkForUpdate();
-              if (mounted) {
-                setState(() {
-                  _updateInfo = info;
-                  _checkingUpdate = false;
-                });
-                if (info != null) {
-                  _showUpdateDialog(info);
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('已是最新版本')),
-                  );
-                }
-              }
-            },
+            onTap: _checkingUpdate
+                ? null
+                : () async {
+                    setState(() => _checkingUpdate = true);
+                    final info = await UpdateService.checkForUpdate();
+                    if (mounted) {
+                      setState(() {
+                        _updateInfo = info;
+                        _checkingUpdate = false;
+                      });
+                      if (info != null) {
+                        _showUpdateDialog(info);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('已是最新版本')),
+                        );
+                      }
+                    }
+                  },
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
@@ -711,10 +736,12 @@ class _MoreScreenState extends State<MoreScreen> {
                             height: 24,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                  theme.colorScheme.primary),
                             ),
                           )
-                        : Icon(Icons.system_update, color: theme.colorScheme.primary, size: 24),
+                        : Icon(Icons.system_update,
+                            color: theme.colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -739,7 +766,8 @@ class _MoreScreenState extends State<MoreScreen> {
                   else
                     Icon(
                       Icons.chevron_right,
-                      color: isDark ? Colors.grey.shade600 : Colors.grey.shade400,
+                      color:
+                          isDark ? Colors.grey.shade600 : Colors.grey.shade400,
                     ),
                 ],
               ),
@@ -762,7 +790,8 @@ class _MoreScreenState extends State<MoreScreen> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1e201e) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
+        border: Border.all(
+            color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
       ),
       child: Material(
         color: Colors.transparent,
@@ -803,7 +832,9 @@ class _MoreScreenState extends State<MoreScreen> {
                         subtitle,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                          color: isDark
+                              ? Colors.grey.shade400
+                              : Colors.grey.shade600,
                         ),
                       ),
                     ],

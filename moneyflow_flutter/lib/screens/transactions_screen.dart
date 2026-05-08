@@ -47,11 +47,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 
   // 计算月份统计
-  Map<String, double> _calculateMonthStats(List<dynamic> transactions) {
+  Map<String, double> _calculateMonthStats(
+      List<dynamic> transactions, List accounts) {
     double income = 0;
     double expense = 0;
     for (var tx in transactions) {
-      if (tx.isSystemAdjustment) continue;
+      if (!_isLedgerStatTransaction(tx, accounts)) continue;
       if (tx.type == TransactionType.income) {
         income += tx.amount;
       } else if (tx.type == TransactionType.expense) {
@@ -63,6 +64,55 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       'expense': expense,
       'net': income - expense,
     };
+  }
+
+  bool _isOutOfLedgerTransaction(dynamic tx, List accounts) {
+    bool accountExcluded(String? accountId) {
+      if (accountId == null) return false;
+      final account = accounts.cast<dynamic>().firstWhere(
+            (a) => a.id == accountId,
+            orElse: () => null,
+          );
+      return account != null && account.includeInTotal == false;
+    }
+
+    return accountExcluded(tx.accountId) || accountExcluded(tx.toAccountId);
+  }
+
+  bool _isLedgerStatTransaction(dynamic tx, List accounts) {
+    return !tx.isSystemAdjustment && !_isOutOfLedgerTransaction(tx, accounts);
+  }
+
+  Widget _buildOutOfLedgerTag(bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.remove_circle_outline,
+            size: 13,
+            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '未计总账',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.grey.shade400 : Colors.grey.shade700,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -178,7 +228,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         final monthKey = groupedTransactions.keys.elementAt(index);
         final monthTransactions = groupedTransactions[monthKey]!;
         final isExpanded = _expandedMonths.contains(monthKey);
-        final stats = _calculateMonthStats(monthTransactions);
+        final stats = _calculateMonthStats(monthTransactions, accounts);
 
         // 解析月份
         final year = int.parse(monthKey.split('-')[0]);
@@ -331,7 +381,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         final monthKey = groupedTransactions.keys.elementAt(index);
         final monthTransactions = groupedTransactions[monthKey]!;
         final isExpanded = _expandedMonths.contains(monthKey);
-        final stats = _calculateMonthStats(monthTransactions);
+        final stats = _calculateMonthStats(monthTransactions, accounts);
 
         // 解析月份
         final year = int.parse(monthKey.split('-')[0]);
@@ -664,12 +714,25 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget _buildMobileTransactionCard(dynamic tx, dynamic account,
       dynamic toAccount, Map<String, dynamic> snapshot, provider) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isOutOfLedger =
+        account.includeInTotal == false || toAccount?.includeInTotal == false;
+    final cardColor = isOutOfLedger
+        ? (isDark
+            ? Colors.grey.shade900.withOpacity(0.72)
+            : Colors.grey.shade50)
+        : (isDark ? Colors.grey.shade900 : Colors.white);
+    final borderColor = isOutOfLedger
+        ? (isDark ? Colors.grey.shade700 : Colors.grey.shade300)
+        : Colors.transparent;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
       elevation: isDark ? 0 : 1,
-      color: isDark ? Colors.grey.shade900 : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: borderColor, width: isOutOfLedger ? 1 : 0),
+      ),
       child: InkWell(
         onTap: () => _showTransactionDetail(
             context, tx, account, toAccount, snapshot, provider),
@@ -892,6 +955,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ],
                 ],
               ),
+              if (isOutOfLedger) ...[
+                const SizedBox(height: 10),
+                _buildOutOfLedgerTag(isDark),
+              ],
 
               const SizedBox(height: 12),
 
@@ -1176,8 +1243,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           : null;
 
       final isSystemTx = tx.isSystemAdjustment;
+      final isOutOfLedger = _isOutOfLedgerTransaction(tx, accounts);
 
       return DataRow(
+        color: isOutOfLedger
+            ? WidgetStateProperty.all(
+                isDark ? Colors.white.withOpacity(0.04) : Colors.grey.shade100,
+              )
+            : null,
         cells: [
           // 类型列
           DataCell(
@@ -1205,6 +1278,17 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           ? '支出'
                           : '转账',
                 ),
+                if (isOutOfLedger) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: '未计入总账统计',
+                    child: Icon(
+                      Icons.remove_circle_outline,
+                      size: 16,
+                      color: isDark ? Colors.grey.shade400 : Colors.grey,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1463,8 +1547,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           orElse: () => null,
                         )
                     : null;
+                final isOutOfLedger = _isOutOfLedgerTransaction(tx, accounts);
 
                 return DataRow(
+                  color: isOutOfLedger
+                      ? WidgetStateProperty.all(isDark
+                          ? Colors.white.withOpacity(0.04)
+                          : Colors.grey.shade100)
+                      : null,
                   cells: [
                     // 类型列
                     DataCell(
@@ -1492,6 +1582,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                     ? '支出'
                                     : '转账',
                           ),
+                          if (isOutOfLedger) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: '未计入总账统计',
+                              child: Icon(
+                                Icons.remove_circle_outline,
+                                size: 16,
+                                color:
+                                    isDark ? Colors.grey.shade400 : Colors.grey,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
