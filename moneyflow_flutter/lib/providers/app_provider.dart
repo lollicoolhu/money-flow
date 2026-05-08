@@ -293,7 +293,9 @@ class AppProvider with ChangeNotifier {
         ? TransactionType.income
         : typeStr == 'expense'
             ? TransactionType.expense
-            : TransactionType.transfer;
+            : typeStr == 'adjustment'
+                ? TransactionType.adjustment
+                : TransactionType.transfer;
 
     final newTx = Transaction(
       id: txId,

@@ -15,7 +15,8 @@ class AccountTransactionsScreen extends StatefulWidget {
   });
 
   @override
-  State<AccountTransactionsScreen> createState() => _AccountTransactionsScreenState();
+  State<AccountTransactionsScreen> createState() =>
+      _AccountTransactionsScreenState();
 }
 
 class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
@@ -26,14 +27,16 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
   void initState() {
     super.initState();
     final now = DateTime.now();
-    final currentMonthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final currentMonthKey =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}';
     _expandedMonths = {currentMonthKey};
   }
 
   // 获取该账户相关的所有交易
   List<Transaction> _getAccountTransactions(List<Transaction> allTransactions) {
     return allTransactions.where((tx) {
-      return tx.accountId == widget.account.id || tx.toAccountId == widget.account.id;
+      return tx.accountId == widget.account.id ||
+          tx.toAccountId == widget.account.id;
     }).toList();
   }
 
@@ -54,6 +57,7 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
     double income = 0;
     double expense = 0;
     for (var tx in transactions) {
+      if (tx.isSystemAdjustment) continue;
       // 转入该账户算收入
       if (tx.toAccountId == widget.account.id) {
         income += tx.amount;
@@ -75,18 +79,22 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
     final provider = context.watch<AppProvider>();
     final accounts = provider.accounts;
     final allTransactions = provider.transactions;
-    
+
     // 筛选该账户的交易
     var accountTransactions = _getAccountTransactions(allTransactions);
-    
+
     // 按类型筛选
     if (_filterType != 'all') {
       accountTransactions = accountTransactions.where((t) {
         if (_filterType == 'income') {
-          return t.type == TransactionType.income || t.toAccountId == widget.account.id;
+          return !t.isSystemAdjustment &&
+              (t.type == TransactionType.income ||
+                  t.toAccountId == widget.account.id);
         }
         if (_filterType == 'expense') {
-          return t.type == TransactionType.expense && t.accountId == widget.account.id;
+          return !t.isSystemAdjustment &&
+              t.type == TransactionType.expense &&
+              t.accountId == widget.account.id;
         }
         if (_filterType == 'transfer') {
           return t.type == TransactionType.transfer;
@@ -152,7 +160,8 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildStatItem('总交易', '${accountTransactions.length}笔', Colors.grey),
+                _buildStatItem(
+                    '总交易', '${accountTransactions.length}笔', Colors.grey),
               ],
             ),
           ),
@@ -163,25 +172,29 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.receipt_long, size: 64, color: Colors.grey.shade300),
+                        Icon(Icons.receipt_long,
+                            size: 64, color: Colors.grey.shade300),
                         const SizedBox(height: 16),
-                        const Text('暂无交易记录', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                        const Text('暂无交易记录',
+                            style: TextStyle(fontSize: 18, color: Colors.grey)),
                       ],
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     itemCount: groupedTransactions.length,
                     itemBuilder: (context, index) {
-                      final monthKey = groupedTransactions.keys.elementAt(index);
+                      final monthKey =
+                          groupedTransactions.keys.elementAt(index);
                       final monthTransactions = groupedTransactions[monthKey]!;
                       final isExpanded = _expandedMonths.contains(monthKey);
                       final stats = _calculateMonthStats(monthTransactions);
-                      
+
                       final year = int.parse(monthKey.split('-')[0]);
                       final month = int.parse(monthKey.split('-')[1]);
                       final monthDate = DateTime(year, month);
-                      
+
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -197,12 +210,17 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                               });
                             },
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 12, horizontal: 4),
                               child: Row(
                                 children: [
                                   Icon(
-                                    isExpanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_right,
-                                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                    isExpanded
+                                        ? Icons.keyboard_arrow_down
+                                        : Icons.keyboard_arrow_right,
+                                    color: isDark
+                                        ? Colors.grey.shade400
+                                        : Colors.grey.shade600,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 4),
@@ -211,7 +229,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                      color: isDark
+                                          ? Colors.grey.shade300
+                                          : Colors.grey.shade700,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -219,7 +239,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                                     '${monthTransactions.length}笔',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+                                      color: isDark
+                                          ? Colors.grey.shade500
+                                          : Colors.grey.shade500,
                                     ),
                                   ),
                                   const Spacer(),
@@ -227,7 +249,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                                     '收 ¥${stats['income']!.toStringAsFixed(0)}',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDark ? Colors.green.shade300 : Colors.green.shade700,
+                                      color: isDark
+                                          ? Colors.green.shade300
+                                          : Colors.green.shade700,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -235,7 +259,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                                     '支 ¥${stats['expense']!.toStringAsFixed(0)}',
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                                      color: isDark
+                                          ? Colors.red.shade300
+                                          : Colors.red.shade700,
                                     ),
                                   ),
                                 ],
@@ -244,10 +270,13 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                           ),
                           // 展开的交易列表
                           if (isExpanded)
-                            ...monthTransactions.map((tx) => _buildTransactionCard(tx, accounts, isDark)),
+                            ...monthTransactions.map((tx) =>
+                                _buildTransactionCard(tx, accounts, isDark)),
                           if (index < groupedTransactions.length - 1)
                             Divider(
-                              color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                              color: isDark
+                                  ? Colors.grey.shade800
+                                  : Colors.grey.shade200,
                               height: 1,
                             ),
                         ],
@@ -263,29 +292,37 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
   Widget _buildStatItem(String label, String value, Color color) {
     return Column(
       children: [
-        Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
-        Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+        Text(value,
+            style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+        Text(label,
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
       ],
     );
   }
 
-  Widget _buildTransactionCard(Transaction tx, List<Account> accounts, bool isDark) {
+  Widget _buildTransactionCard(
+      Transaction tx, List<Account> accounts, bool isDark) {
     final account = accounts.firstWhere(
       (a) => a.id == tx.accountId,
-      orElse: () => Account(id: '', name: '未知账户', type: '', balance: 0, color: '#888888'),
+      orElse: () =>
+          Account(id: '', name: '未知账户', type: '', balance: 0, color: '#888888'),
     );
     final toAccount = tx.toAccountId != null
         ? accounts.firstWhere(
             (a) => a.id == tx.toAccountId,
-            orElse: () => Account(id: '', name: '未知账户', type: '', balance: 0, color: '#888888'),
+            orElse: () => Account(
+                id: '', name: '未知账户', type: '', balance: 0, color: '#888888'),
           )
         : null;
 
     // 判断这笔交易对当前账户是收入还是支出
-    final isIncome = tx.toAccountId == widget.account.id || 
-        (tx.accountId == widget.account.id && tx.type == TransactionType.income);
-    final isExpense = tx.accountId == widget.account.id && 
-        (tx.type == TransactionType.expense || tx.type == TransactionType.transfer);
+    final isIncome = tx.toAccountId == widget.account.id ||
+        (tx.accountId == widget.account.id &&
+            tx.type == TransactionType.income);
+    final isExpense = tx.accountId == widget.account.id &&
+        (tx.type == TransactionType.expense ||
+            tx.type == TransactionType.transfer);
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
@@ -318,7 +355,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                             account.name,
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: account.id == widget.account.id ? FontWeight.bold : FontWeight.w500,
+                              fontWeight: account.id == widget.account.id
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
                               color: isDark ? Colors.white : Colors.black87,
                             ),
                             maxLines: 1,
@@ -333,7 +372,8 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                     child: Icon(
                       Icons.arrow_forward,
                       size: 18,
-                      color: isDark ? Colors.grey.shade500 : Colors.grey.shade400,
+                      color:
+                          isDark ? Colors.grey.shade500 : Colors.grey.shade400,
                     ),
                   ),
                   Expanded(
@@ -345,7 +385,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                             toAccount.name,
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: toAccount.id == widget.account.id ? FontWeight.bold : FontWeight.w500,
+                              fontWeight: toAccount.id == widget.account.id
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
                               color: isDark ? Colors.white : Colors.black87,
                             ),
                             maxLines: 1,
@@ -394,13 +436,20 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
                     color: isIncome
-                        ? (isDark ? Colors.green.shade900.withOpacity(0.5) : Colors.green.shade50)
+                        ? (isDark
+                            ? Colors.green.shade900.withOpacity(0.5)
+                            : Colors.green.shade50)
                         : isExpense
-                            ? (isDark ? Colors.red.shade900.withOpacity(0.5) : Colors.red.shade50)
-                            : (isDark ? Colors.blue.shade900.withOpacity(0.5) : Colors.blue.shade50),
+                            ? (isDark
+                                ? Colors.red.shade900.withOpacity(0.5)
+                                : Colors.red.shade50)
+                            : (isDark
+                                ? Colors.blue.shade900.withOpacity(0.5)
+                                : Colors.blue.shade50),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -409,10 +458,16 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: isIncome
-                          ? (isDark ? Colors.green.shade300 : Colors.green.shade700)
+                          ? (isDark
+                              ? Colors.green.shade300
+                              : Colors.green.shade700)
                           : isExpense
-                              ? (isDark ? Colors.red.shade300 : Colors.red.shade700)
-                              : (isDark ? Colors.blue.shade300 : Colors.blue.shade700),
+                              ? (isDark
+                                  ? Colors.red.shade300
+                                  : Colors.red.shade700)
+                              : (isDark
+                                  ? Colors.blue.shade300
+                                  : Colors.blue.shade700),
                     ),
                   ),
                 ),
@@ -423,7 +478,9 @@ class _AccountTransactionsScreenState extends State<AccountTransactionsScreen> {
                       tx.note,
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        color: isDark
+                            ? Colors.grey.shade400
+                            : Colors.grey.shade600,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

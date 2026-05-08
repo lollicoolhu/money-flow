@@ -87,8 +87,13 @@ void main() {
           result.accounts.every((account) => account.recordedBalance == null),
           isTrue);
       expect(result.transactions, hasLength(2));
-      expect(result.transactions.map((tx) => tx.category), contains('坏账/差额调整'));
-      expect(result.transactions.map((tx) => tx.category), contains('余额同步'));
+      expect(
+          result.transactions
+              .every((tx) => tx.type == TransactionType.adjustment),
+          isTrue);
+      expect(result.transactions.every((tx) => tx.category == '金额修正'), isTrue);
+      expect(result.transactions.map((tx) => tx.amount), contains(-5));
+      expect(result.transactions.map((tx) => tx.amount), contains(20));
       expect(result.transactions.first.date, DateTime(2026, 5, 31));
     });
   });

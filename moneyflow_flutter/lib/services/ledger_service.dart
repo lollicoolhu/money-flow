@@ -65,9 +65,9 @@ class LedgerService {
         newTransactions.add(Transaction(
           id: '${DateTime.now().microsecondsSinceEpoch}_${account.id}',
           accountId: account.id,
-          type: diff > 0 ? TransactionType.income : TransactionType.expense,
-          amount: diff.abs(),
-          category: diff > 0 ? '余额同步' : '坏账/差额调整',
+          type: TransactionType.adjustment,
+          amount: diff,
+          category: '金额修正',
           date: lastDayOfMonth,
           note: '系统自动修正',
         ));
@@ -103,6 +103,9 @@ class LedgerService {
           break;
         case TransactionType.transfer:
           delta -= transaction.amount;
+          break;
+        case TransactionType.adjustment:
+          delta += transaction.amount;
           break;
       }
     }

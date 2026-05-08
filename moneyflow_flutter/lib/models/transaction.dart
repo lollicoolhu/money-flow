@@ -25,24 +25,40 @@ class Transaction {
   });
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'accountId': accountId,
-    'toAccountId': toAccountId,
-    'type': type.toJson(),
-    'amount': amount,
-    'category': category,
-    'date': date.toIso8601String().split('T')[0],
-    'note': note,
-  };
+        'id': id,
+        'accountId': accountId,
+        'toAccountId': toAccountId,
+        'type': type.toJson(),
+        'amount': amount,
+        'category': category,
+        'date': date.toIso8601String().split('T')[0],
+        'note': note,
+      };
 
   factory Transaction.fromJson(Map<String, dynamic> json) => Transaction(
-    id: json['id'] ?? _uuid.v4(),
-    accountId: json['accountId'] ?? '',
-    toAccountId: json['toAccountId'],
-    type: TransactionType.fromJson(json['type'] ?? 'EXPENSE'),
-    amount: (json['amount'] ?? 0).toDouble(),
-    category: json['category'] ?? '',
-    date: DateTime.parse(json['date'] ?? DateTime.now().toIso8601String()),
-    note: json['note'] ?? '',
-  );
+        id: json['id'] ?? _uuid.v4(),
+        accountId: json['accountId'] ?? '',
+        toAccountId: json['toAccountId'],
+        type: TransactionType.fromJson(json['type'] ?? 'EXPENSE'),
+        amount: (json['amount'] ?? 0).toDouble(),
+        category: json['category'] ?? '',
+        date: DateTime.parse(json['date'] ?? DateTime.now().toIso8601String()),
+        note: json['note'] ?? '',
+      );
+
+  bool get isSystemAdjustment =>
+      type == TransactionType.adjustment ||
+      category == '金额修正' ||
+      category == '余额同步' ||
+      category == '坏账/差额调整';
+
+  double get signedAdjustmentAmount {
+    if (type == TransactionType.adjustment) return amount;
+    if (category == '余额同步') return amount;
+    if (category == '坏账/差额调整') return -amount;
+    return 0;
+  }
+
+  double get displayAmount =>
+      isSystemAdjustment ? signedAdjustmentAmount.abs() : amount;
 }

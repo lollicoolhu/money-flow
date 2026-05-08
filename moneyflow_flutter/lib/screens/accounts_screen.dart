@@ -135,11 +135,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final double? cardWidth = isMobile ? null : 300.0;
 
     final badDebt = transactions
-        .where((tx) => tx.accountId == account.id && tx.category == '坏账/差额调整')
-        .fold<double>(0, (sum, tx) => sum + tx.amount);
+        .where((tx) =>
+            tx.accountId == account.id &&
+            tx.isSystemAdjustment &&
+            tx.signedAdjustmentAmount < 0)
+        .fold<double>(0, (sum, tx) => sum + tx.signedAdjustmentAmount.abs());
     final syncGain = transactions
-        .where((tx) => tx.accountId == account.id && tx.category == '余额同步')
-        .fold<double>(0, (sum, tx) => sum + tx.amount);
+        .where((tx) =>
+            tx.accountId == account.id &&
+            tx.isSystemAdjustment &&
+            tx.signedAdjustmentAmount > 0)
+        .fold<double>(0, (sum, tx) => sum + tx.signedAdjustmentAmount);
 
     final isPending = account.recordedBalance != null;
     final diff = isPending ? (account.recordedBalance! - account.balance) : 0.0;
@@ -844,12 +850,16 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
       final transactions = widget.provider.transactions;
       currentBadDebt = transactions
           .where((tx) =>
-              tx.accountId == currentAccount.id && tx.category == '坏账/差额调整')
-          .fold<double>(0, (sum, tx) => sum + tx.amount);
+              tx.accountId == currentAccount.id &&
+              tx.isSystemAdjustment &&
+              tx.signedAdjustmentAmount < 0)
+          .fold<double>(0, (sum, tx) => sum + tx.signedAdjustmentAmount.abs());
       currentSyncGain = transactions
           .where((tx) =>
-              tx.accountId == currentAccount.id && tx.category == '余额同步')
-          .fold<double>(0, (sum, tx) => sum + tx.amount);
+              tx.accountId == currentAccount.id &&
+              tx.isSystemAdjustment &&
+              tx.signedAdjustmentAmount > 0)
+          .fold<double>(0, (sum, tx) => sum + tx.signedAdjustmentAmount);
     } catch (e) {
       // 如果账户被删除，关闭页面
       if (mounted) {

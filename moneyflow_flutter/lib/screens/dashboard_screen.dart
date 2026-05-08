@@ -47,12 +47,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final monthIncome = transactions
         .where((t) =>
             t.type == TransactionType.income &&
+            !t.isSystemAdjustment &&
             !t.date.isBefore(monthStart) &&
             !t.date.isAfter(monthEnd))
         .fold<double>(0, (sum, t) => sum + t.amount);
     final monthExpenses = transactions
         .where((t) =>
             t.type == TransactionType.expense &&
+            !t.isSystemAdjustment &&
             !t.date.isBefore(monthStart) &&
             !t.date.isAfter(monthEnd))
         .fold<double>(0, (sum, t) => sum + t.amount);
@@ -213,10 +215,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
                     decoration: BoxDecoration(
-                      color: isSelected ? Theme.of(context).colorScheme.primary : btnBg,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : btnBg,
                       borderRadius: BorderRadius.circular(9999),
                       border: Border.all(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : borderColor,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : borderColor,
                         width: 1,
                       ),
                     ),
@@ -225,7 +231,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: isSelected ? Theme.of(context).colorScheme.onPrimary : textColor,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : textColor,
                         fontFamily: 'Inter',
                       ),
                     ),
@@ -313,7 +321,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         color: bgColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Theme.of(context).colorScheme.primary.withOpacity(isDark ? 0.5 : 0.6),
+          color: Theme.of(context)
+              .colorScheme
+              .primary
+              .withOpacity(isDark ? 0.5 : 0.6),
           width: 1,
         ),
       ),
@@ -496,10 +507,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: isSelected ? Theme.of(context).colorScheme.primary : btnBg,
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.primary
+                          : btnBg,
                       borderRadius: BorderRadius.circular(9999),
                       border: Border.all(
-                        color: isSelected ? Theme.of(context).colorScheme.primary : borderColor,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.primary
+                            : borderColor,
                         width: 1,
                       ),
                     ),
@@ -509,7 +524,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: isSelected ? Theme.of(context).colorScheme.onPrimary : textColor,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : textColor,
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -578,6 +595,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     for (var tx in transactions) {
       if (tx.date.year == year) {
         final month = tx.date.month;
+        if (tx.isSystemAdjustment) {
+          continue;
+        }
         if (tx.type == TransactionType.income) {
           monthlyMap[month]!['income'] =
               monthlyMap[month]!['income']! + tx.amount;
@@ -633,7 +653,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 10),
                   _buildLegend('支出', AppColors.dangerRed, isDark),
                   const SizedBox(width: 10),
-                  _buildLegend('净收入', Theme.of(context).colorScheme.primary, isDark),
+                  _buildLegend(
+                      '净收入', Theme.of(context).colorScheme.primary, isDark),
                   const SizedBox(width: 4),
                   IconButton(
                     icon: Icon(
@@ -938,7 +959,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final categoryData = <String, double>{};
     transactions
         .where((t) =>
-            t.type == TransactionType.expense && t.date.year == _selectedYear)
+            t.type == TransactionType.expense &&
+            !t.isSystemAdjustment &&
+            t.date.year == _selectedYear)
         .forEach((t) {
       categoryData[t.category] = (categoryData[t.category] ?? 0) + t.amount;
     });
