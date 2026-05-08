@@ -8,13 +8,13 @@ import '../models/user.dart';
 class DatabaseService {
   static const String _storageKeyMock = 'MF_USE_MOCK_MODE';
   static const String _storageKeyUrl = 'MF_SERVER_URL';
-  
+
   // 服务器配置
   static const String _defaultServerUrl = 'https://iwallet.2010100.xyz/api';
-  
+
   // 默认 URL
   static String get _defaultUrl => _defaultServerUrl;
-  
+
   static bool _useMock = false;
   static String _serverUrl = _defaultUrl;
   static bool _initialized = false;
@@ -22,12 +22,12 @@ class DatabaseService {
   /// 初始化服务
   static Future<void> initialize() async {
     if (_initialized) return;
-    
+
     final prefs = await SharedPreferences.getInstance();
     _useMock = prefs.getBool(_storageKeyMock) ?? false;
     _serverUrl = prefs.getString(_storageKeyUrl) ?? _defaultUrl;
     _initialized = true;
-    
+
     // 在调试模式下打印配置信息
     if (kDebugMode) {
       print('DatabaseService initialized:');
@@ -56,7 +56,7 @@ class DatabaseService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_storageKeyUrl, url);
   }
-  
+
   /// 获取可用的服务器选项
   static List<Map<String, String>> getServerOptions() {
     return [
@@ -72,7 +72,7 @@ class DatabaseService {
       },
     ];
   }
-  
+
   /// 测试服务器连接
   static Future<bool> testConnection([String? testUrl]) async {
     final url = testUrl ?? _serverUrl;
@@ -81,7 +81,7 @@ class DatabaseService {
         Uri.parse('$url/health'),
         headers: {'Content-Type': 'application/json'},
       ).timeout(const Duration(seconds: 5));
-      
+
       return response.statusCode == 200;
     } catch (e) {
       if (kDebugMode) {
@@ -97,7 +97,8 @@ class DatabaseService {
   }
 
   /// API 请求
-  static Future<dynamic> _apiRequest(String path, {String method = 'GET', Map<String, dynamic>? body}) async {
+  static Future<dynamic> _apiRequest(String path,
+      {String method = 'GET', Map<String, dynamic>? body}) async {
     await initialize();
 
     if (_useMock) {
@@ -109,37 +110,50 @@ class DatabaseService {
       final url = Uri.parse('$_serverUrl$path');
       http.Response response;
 
-      if (method == 'GET') {
-        response = await http.get(url, headers: {'Content-Type': 'application/json'});
-      } else {
-        response = await http.post(
-          url,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
-        );
+      switch (method) {
+        case 'GET':
+          response = await http
+              .get(url, headers: {'Content-Type': 'application/json'});
+          break;
+        case 'POST':
+          response = await http.post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          );
+          break;
+        default:
+          throw Exception('Unsupported HTTP method: $method');
       }
 
       if (!response.ok) {
         if (response.statusCode == 404 && path.contains('/user')) {
           return null;
         }
+        if (response.statusCode == 409) {
+          throw const VaultConflictException('远端数据已更新，请先同步后再保存。');
+        }
         throw Exception('远程响应异常 (${response.statusCode})');
       }
 
+      if (response.body.isEmpty) return null;
       return jsonDecode(response.body);
+    } on VaultConflictException {
+      rethrow;
     } catch (err) {
       throw Exception('无法连接至指定的服务器。请检查地址是否正确，或开启"演示模式"直接体验。');
     }
   }
 
   /// Mock 数据处理
-  static Future<dynamic> _mockHandler(String path, String method, Map<String, dynamic>? body) async {
+  static Future<dynamic> _mockHandler(
+      String path, String method, Map<String, dynamic>? body) async {
     final prefs = await SharedPreferences.getInstance();
-    
+
     // 获取 Mock 数据
     final usersJson = prefs.getString('MOCK_CLOUD_USERS') ?? '[]';
     final vaultsJson = prefs.getString('MOCK_CLOUD_VAULTS') ?? '{}';
-    
+
     List<dynamic> users = jsonDecode(usersJson);
     Map<String, dynamic> vaults = jsonDecode(vaultsJson);
 
@@ -173,11 +187,31 @@ class DatabaseService {
 
     if (path == '/vault/save') {
       final username = body!['username'];
+      final expectedVersion = body['expectedVersion'] as int?;
+      final existing = vaults[username];
+      final currentVersion =
+          existing is Map<String, dynamic> && existing['version'] is int
+              ? existing['version'] as int
+              : 0;
+
+      if (existing != null &&
+          expectedVersion != null &&
+          expectedVersion != currentVersion) {
+        throw const VaultConflictException('远端数据已更新，请先同步后再保存。');
+      }
+
       final vault = Map<String, dynamic>.from(body);
       vault.remove('username');
+      vault.remove('expectedVersion');
+      vault['version'] = currentVersion + 1;
+      vault['updatedAt'] = DateTime.now().toUtc().toIso8601String();
       vaults[username] = vault;
       await prefs.setString('MOCK_CLOUD_VAULTS', jsonEncode(vaults));
-      return {'success': true};
+      return {
+        'success': true,
+        'version': vault['version'],
+        'updatedAt': vault['updatedAt'],
+      };
     }
 
     return null;
@@ -185,7 +219,8 @@ class DatabaseService {
 
   /// 查找用户
   static Future<User?> findUser(String username) async {
-    final result = await _apiRequest('/auth/user?username=${Uri.encodeComponent(username)}');
+    final result = await _apiRequest(
+        '/auth/user?username=${Uri.encodeComponent(username)}');
     return result != null ? User.fromJson(result) : null;
   }
 
@@ -196,20 +231,53 @@ class DatabaseService {
 
   /// 获取保险库
   static Future<Map<String, dynamic>?> getVault(String username) async {
-    final result = await _apiRequest('/vault?username=${Uri.encodeComponent(username)}');
+    final result =
+        await _apiRequest('/vault?username=${Uri.encodeComponent(username)}');
     return result != null ? Map<String, dynamic>.from(result) : null;
   }
 
   /// 保存保险库
-  static Future<void> saveVault(String username, Map<String, String> vault) async {
-    await _apiRequest('/vault/save', method: 'POST', body: {
+  static Future<VaultSaveResult> saveVault(
+    String username,
+    Map<String, String> vault, {
+    int? expectedVersion,
+  }) async {
+    final result = await _apiRequest('/vault/save', method: 'POST', body: {
       'username': username,
+      if (expectedVersion != null) 'expectedVersion': expectedVersion,
       ...vault,
     });
+    return VaultSaveResult.fromJson(Map<String, dynamic>.from(result ?? {}));
   }
 }
 
 /// HTTP Response 扩展
 extension on http.Response {
   bool get ok => statusCode >= 200 && statusCode < 300;
+}
+
+class VaultSaveResult {
+  final int version;
+  final String? updatedAt;
+
+  const VaultSaveResult({
+    required this.version,
+    this.updatedAt,
+  });
+
+  factory VaultSaveResult.fromJson(Map<String, dynamic> json) {
+    return VaultSaveResult(
+      version: json['version'] is int ? json['version'] as int : 0,
+      updatedAt: json['updatedAt'] as String?,
+    );
+  }
+}
+
+class VaultConflictException implements Exception {
+  final String message;
+
+  const VaultConflictException(this.message);
+
+  @override
+  String toString() => message;
 }

@@ -71,7 +71,7 @@ app.options('*', (req, res) => {
   res.sendStatus(200);
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 // 添加安全头
 app.use((req, res, next) => {
@@ -100,9 +100,36 @@ const url = process.env.MONGODB_URI;
 const dbName = process.env.MONGODB_DB_NAME;
 const client = new MongoClient(url);
 
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function cleanUsername(username) {
+  return isNonEmptyString(username) ? username.trim() : '';
+}
+
+function badRequest(res, message) {
+  return res.status(400).json({ success: false, message });
+}
+
+async function ensureIndexes(db) {
+  try {
+    await db.collection('users').createIndex({ username: 1 }, { unique: true });
+  } catch (error) {
+    console.warn(`Unable to create users.username unique index: ${error.message}`);
+  }
+
+  try {
+    await db.collection('vaults').createIndex({ username: 1 }, { unique: true });
+  } catch (error) {
+    console.warn(`Unable to create vaults.username unique index: ${error.message}`);
+  }
+}
+
 async function start() {
   await client.connect();
   const db = client.db(dbName);
+  await ensureIndexes(db);
   console.log(`Connected to MongoDB database: ${dbName}`);
 
   // ==================== 认证相关 API ====================
@@ -110,7 +137,10 @@ async function start() {
   // 获取用户信息
   app.get('/api/auth/user', async (req, res) => {
     try {
-      const user = await db.collection('users').findOne({ username: req.query.username });
+      const username = cleanUsername(req.query.username);
+      if (!username) return badRequest(res, 'username is required');
+
+      const user = await db.collection('users').findOne({ username });
       res.json(user);
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
@@ -120,7 +150,22 @@ async function start() {
   // 注册用户
   app.post('/api/auth/register', async (req, res) => {
     try {
-      await db.collection('users').insertOne(req.body);
+      const username = cleanUsername(req.body.username);
+      const salt = req.body.salt;
+      if (!username) return badRequest(res, 'username is required');
+      if (!isNonEmptyString(salt)) return badRequest(res, 'salt is required');
+
+      const existingUser = await db.collection('users').findOne({ username });
+      if (existingUser) {
+        return res.status(400).json({ success: false, message: '用户名已存在' });
+      }
+
+      await db.collection('users').insertOne({
+        ...req.body,
+        username,
+        linkedUsers: Array.isArray(req.body.linkedUsers) ? req.body.linkedUsers : [],
+        createdAt: new Date()
+      });
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
@@ -130,7 +175,8 @@ async function start() {
   // 注销用户 - 修改验证条件
   app.post('/api/auth/delete', async (req, res) => {
     try {
-      const { username, pwd } = req.body;
+      const username = cleanUsername(req.body.username);
+      const { pwd } = req.body;
       if (!username || !pwd) {
         return res.status(400).json({ success: false, message: 'Invalid arguments' });
       }
@@ -165,7 +211,10 @@ async function start() {
   // 获取用户数据
   app.get('/api/vault', async (req, res) => {
     try {
-      const vault = await db.collection('vaults').findOne({ username: req.query.username });
+      const username = cleanUsername(req.query.username);
+      if (!username) return badRequest(res, 'username is required');
+
+      const vault = await db.collection('vaults').findOne({ username });
       res.json(vault);
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
@@ -175,13 +224,67 @@ async function start() {
   // 保存用户数据
   app.post('/api/vault/save', async (req, res) => {
     try {
-      const { username, ...data } = req.body;
-      await db.collection('vaults').updateOne(
-        { username }, 
-        { $set: data }, 
+      const username = cleanUsername(req.body.username);
+      const { expectedVersion, iv, data } = req.body;
+
+      if (!username) return badRequest(res, 'username is required');
+      if (!isNonEmptyString(iv)) return badRequest(res, 'iv is required');
+      if (!isNonEmptyString(data)) return badRequest(res, 'data is required');
+      if (expectedVersion !== undefined && !Number.isInteger(expectedVersion)) {
+        return badRequest(res, 'expectedVersion must be an integer');
+      }
+
+      const now = new Date();
+      const existingVault = await db.collection('vaults').findOne({ username });
+      const currentVersion = Number.isInteger(existingVault?.version) ? existingVault.version : 0;
+
+      if (existingVault && expectedVersion !== undefined && expectedVersion !== currentVersion) {
+        return res.status(409).json({
+          success: false,
+          message: 'Vault has changed on the server',
+          currentVersion,
+          updatedAt: existingVault.updatedAt
+        });
+      }
+
+      const nextVersion = currentVersion + 1;
+      const updateFilter = expectedVersion === undefined
+        ? { username }
+        : {
+            username,
+            $or: [
+              { version: expectedVersion },
+              ...(expectedVersion === 0 ? [{ version: { $exists: false } }] : [])
+            ]
+          };
+      const result = await db.collection('vaults').updateOne(
+        updateFilter,
+        {
+          $set: {
+            iv,
+            data,
+            version: nextVersion,
+            updatedAt: now
+          },
+          $setOnInsert: {
+            username,
+            createdAt: now
+          }
+        },
         { upsert: true }
       );
-      res.json({ success: true });
+
+      if (expectedVersion !== undefined && result.matchedCount === 0 && result.upsertedCount === 0) {
+        const latestVault = await db.collection('vaults').findOne({ username });
+        return res.status(409).json({
+          success: false,
+          message: 'Vault has changed on the server',
+          currentVersion: latestVault?.version ?? 0,
+          updatedAt: latestVault?.updatedAt
+        });
+      }
+
+      res.json({ success: true, version: nextVersion, updatedAt: now.toISOString() });
     } catch (error) {
       res.status(500).json({ success: false, message: error.message });
     }

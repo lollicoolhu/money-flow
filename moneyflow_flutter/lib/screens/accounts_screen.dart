@@ -19,9 +19,6 @@ class AccountsScreen extends StatefulWidget {
 }
 
 class _AccountsScreenState extends State<AccountsScreen> {
-  Account? _recordingAccount;
-  double _recordValue = 0;
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
@@ -30,26 +27,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final pendingCount = accounts.where((a) => a.recordedBalance != null).length;
-
-    // 显示记录余额对话框
-    if (_recordingAccount != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        showDialog(
-          context: context,
-          builder: (context) => _RecordBalanceDialog(
-            account: _recordingAccount!,
-            initialValue: _recordValue,
-          ),
-        ).then((_) {
-          if (mounted) {
-            setState(() {
-              _recordingAccount = null;
-            });
-          }
-        });
-      });
-    }
+    final pendingCount =
+        accounts.where((a) => a.recordedBalance != null).length;
 
     return Scaffold(
       body: Column(
@@ -75,13 +54,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       Padding(
                         padding: const EdgeInsets.only(right: 10),
                         child: ElevatedButton.icon(
-                          onPressed: () => _showSettleConfirmDialog(context, provider),
+                          onPressed: () =>
+                              _showSettleConfirmDialog(context, provider),
                           icon: const Icon(Icons.check_circle, size: 16),
                           label: Text('月末结算 ($pendingCount)'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: theme.colorScheme.error,
                             foregroundColor: theme.colorScheme.onError,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 0),
                             minimumSize: const Size(0, 40),
                             shape: const StadiumBorder(),
                           ),
@@ -94,7 +75,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: theme.colorScheme.primary,
                         foregroundColor: theme.colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 0),
                         minimumSize: const Size(0, 40),
                         shape: const StadiumBorder(),
                       ),
@@ -112,9 +94,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.account_balance_wallet, size: 64, color: Colors.grey.shade300),
+                        Icon(Icons.account_balance_wallet,
+                            size: 64, color: Colors.grey.shade300),
                         const SizedBox(height: 16),
-                        const Text('暂无账户', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                        const Text('暂无账户',
+                            style: TextStyle(fontSize: 18, color: Colors.grey)),
                         const SizedBox(height: 24),
                         ElevatedButton.icon(
                           onPressed: () => _showAccountDialog(context),
@@ -130,9 +114,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       spacing: 16,
                       runSpacing: 16,
                       alignment: WrapAlignment.start,
-                      children: accounts.map((account) =>
-                        _buildAccountCard(context, account, transactions, provider)
-                      ).toList(),
+                      children: accounts
+                          .map((account) => _buildAccountCard(
+                              context, account, transactions, provider))
+                          .toList(),
                     ),
                   ),
           ),
@@ -141,7 +126,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  Widget _buildAccountCard(BuildContext context, Account account, List transactions, AppProvider provider) {
+  Widget _buildAccountCard(BuildContext context, Account account,
+      List transactions, AppProvider provider) {
     final isMobile = Responsive.isMobile(context);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -172,11 +158,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: isPending ? AppColors.warningYellow.withOpacity(0.5) : borderColor, width: 1),
+          side: BorderSide(
+              color: isPending
+                  ? AppColors.warningYellow.withOpacity(0.5)
+                  : borderColor,
+              width: 1),
         ),
         color: isPending ? pendingBg : cardBg,
         child: InkWell(
-          onTap: () => _showAccountDetailDialog(context, account, badDebt, syncGain, provider),
+          onTap: () => _showAccountDetailDialog(
+              context, account, badDebt, syncGain, provider),
           borderRadius: BorderRadius.circular(16),
           child: Container(
             padding: const EdgeInsets.all(16),
@@ -251,10 +242,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           IconButton(
                             icon: const Icon(Icons.calculate, size: 16),
                             onPressed: () {
-                              setState(() {
-                                _recordingAccount = account;
-                                _recordValue = account.recordedBalance ?? account.balance;
-                              });
+                              _showRecordBalanceDialog(context, account);
                             },
                             tooltip: '校对实际余额',
                             padding: EdgeInsets.zero,
@@ -265,7 +253,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           const SizedBox(width: 8),
                           IconButton(
                             icon: const Icon(Icons.edit, size: 16),
-                            onPressed: () => _showAccountDialog(context, account: account),
+                            onPressed: () =>
+                                _showAccountDialog(context, account: account),
                             tooltip: '编辑账户',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
@@ -275,7 +264,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           const SizedBox(width: 8),
                           IconButton(
                             icon: const Icon(Icons.delete, size: 16),
-                            onPressed: () => _confirmDelete(context, account, provider),
+                            onPressed: () =>
+                                _confirmDelete(context, account, provider),
                             tooltip: '删除账户',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
@@ -342,7 +332,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       children: [
                         if (badDebt > 0)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             margin: const EdgeInsets.only(bottom: 4),
                             decoration: BoxDecoration(
                               color: AppColors.dangerRed.withOpacity(0.1),
@@ -360,7 +351,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           ),
                         if (syncGain > 0)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
                               color: AppColors.positiveGreen.withOpacity(0.1),
                               borderRadius: BorderRadius.circular(4),
@@ -402,12 +394,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
           badDebt: badDebt,
           syncGain: syncGain,
           provider: provider,
-          onRecordBalance: () {
-            setState(() {
-              _recordingAccount = account;
-              _recordValue = account.recordedBalance ?? account.balance;
-            });
-          },
           onEdit: () => _showAccountDialog(context, account: account),
           onDelete: () => _confirmDelete(context, account, provider),
         ),
@@ -415,7 +401,18 @@ class _AccountsScreenState extends State<AccountsScreen> {
     );
   }
 
-  void _confirmDelete(BuildContext context, Account account, AppProvider provider) {
+  Future<void> _showRecordBalanceDialog(BuildContext context, Account account) {
+    return showDialog(
+      context: context,
+      builder: (context) => _RecordBalanceDialog(
+        account: account,
+        initialValue: account.recordedBalance ?? account.balance,
+      ),
+    );
+  }
+
+  void _confirmDelete(
+      BuildContext context, Account account, AppProvider provider) {
     final theme = Theme.of(context);
     showDialog(
       context: context,
@@ -455,7 +452,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: const Text('月末结算', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'Inter')),
+          title: const Text('月末结算',
+              style:
+                  TextStyle(fontWeight: FontWeight.w700, fontFamily: 'Inter')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,15 +467,23 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     context: context,
                     builder: (BuildContext context) {
                       return AlertDialog(
-                        title: const Text('选择结算月份', style: TextStyle(fontWeight: FontWeight.w700, fontFamily: 'Inter')),
+                        title: const Text('选择结算月份',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontFamily: 'Inter')),
                         content: SizedBox(
                           height: 300,
                           width: 300,
                           child: StatefulBuilder(
                             builder: (context, setDialogState) {
-                              final btnBg = isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade100;
-                              final borderColor = isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor;
-                              final textColor = isDark ? Colors.white : AppColors.nearBlack;
+                              final btnBg = isDark
+                                  ? const Color(0xFF2a2c2a)
+                                  : Colors.grey.shade100;
+                              final borderColor = isDark
+                                  ? const Color(0xFF2a2c2a)
+                                  : AppColors.ringColor;
+                              final textColor =
+                                  isDark ? Colors.white : AppColors.nearBlack;
                               return Column(
                                 children: [
                                   Row(
@@ -486,7 +493,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                         icon: const Icon(Icons.chevron_left),
                                         onPressed: () {
                                           setDialogState(() {
-                                            selectedMonth = DateTime(selectedMonth.year - 1, selectedMonth.month, 1);
+                                            selectedMonth = DateTime(
+                                                selectedMonth.year - 1,
+                                                selectedMonth.month,
+                                                1);
                                           });
                                         },
                                       ),
@@ -502,7 +512,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                         icon: const Icon(Icons.chevron_right),
                                         onPressed: () {
                                           setDialogState(() {
-                                            selectedMonth = DateTime(selectedMonth.year + 1, selectedMonth.month, 1);
+                                            selectedMonth = DateTime(
+                                                selectedMonth.year + 1,
+                                                selectedMonth.month,
+                                                1);
                                           });
                                         },
                                       ),
@@ -511,7 +524,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                   const SizedBox(height: 16),
                                   Expanded(
                                     child: GridView.builder(
-                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
                                         crossAxisCount: 3,
                                         childAspectRatio: 2,
                                         crossAxisSpacing: 8,
@@ -520,21 +534,28 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                       itemCount: 12,
                                       itemBuilder: (context, index) {
                                         final month = index + 1;
-                                        final isSelected = month == selectedMonth.month;
+                                        final isSelected =
+                                            month == selectedMonth.month;
 
                                         return InkWell(
                                           onTap: () {
                                             setState(() {
-                                              selectedMonth = DateTime(selectedMonth.year, month, 1);
+                                              selectedMonth = DateTime(
+                                                  selectedMonth.year, month, 1);
                                             });
                                             Navigator.pop(context);
                                           },
                                           child: Container(
                                             decoration: BoxDecoration(
-                                              color: isSelected ? theme.colorScheme.primary : btnBg,
-                                              borderRadius: BorderRadius.circular(8),
+                                              color: isSelected
+                                                  ? theme.colorScheme.primary
+                                                  : btnBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
                                               border: Border.all(
-                                                color: isSelected ? theme.colorScheme.primary : borderColor,
+                                                color: isSelected
+                                                    ? theme.colorScheme.primary
+                                                    : borderColor,
                                                 width: 1,
                                               ),
                                             ),
@@ -544,7 +565,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                                                 style: TextStyle(
                                                   fontSize: 15,
                                                   fontWeight: FontWeight.w600,
-                                                  color: isSelected ? theme.colorScheme.onPrimary : textColor,
+                                                  color: isSelected
+                                                      ? theme
+                                                          .colorScheme.onPrimary
+                                                      : textColor,
                                                   fontFamily: 'Inter',
                                                 ),
                                               ),
@@ -573,7 +597,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor),
+                    border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF2a2c2a)
+                            : AppColors.ringColor),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -619,7 +646,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('${selectedMonth.year}年${selectedMonth.month}月结算完成'),
+                    content: Text(
+                        '${selectedMonth.year}年${selectedMonth.month}月结算完成'),
                   ),
                 );
               },
@@ -644,7 +672,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
     final nameController = TextEditingController(text: account?.name ?? '');
     String selectedType = account?.type ?? AppConstants.accountTypes[0];
-    String selectedColor = account?.color ?? (accountColors.isNotEmpty ? accountColors[0] : '#9fe870');
+    String selectedColor = account?.color ??
+        (accountColors.isNotEmpty ? accountColors[0] : '#9fe870');
 
     if (account != null && !accountColors.contains(selectedColor)) {
       accountColors.add(selectedColor);
@@ -660,7 +689,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
         builder: (context, setState) => AlertDialog(
           title: Text(
             account == null ? '创建新账户' : '编辑账户',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'Inter'),
+            style: const TextStyle(
+                fontWeight: FontWeight.w700, fontFamily: 'Inter'),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -691,7 +721,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   enabled: account == null,
                 ),
                 const SizedBox(height: 16),
-                const Text('颜色', style: TextStyle(fontSize: 12, fontFamily: 'Inter')),
+                const Text('颜色',
+                    style: TextStyle(fontSize: 12, fontFamily: 'Inter')),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -707,15 +738,19 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           color: _parseColor(color),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: isSelected ? theme.colorScheme.primary : Colors.transparent,
+                            color: isSelected
+                                ? theme.colorScheme.primary
+                                : Colors.transparent,
                             width: 2,
                           ),
                         ),
-                        child: isSelected ? Icon(
-                          Icons.check,
-                          size: 16,
-                          color: Colors.white.withOpacity(0.9),
-                        ) : null,
+                        child: isSelected
+                            ? Icon(
+                                Icons.check,
+                                size: 16,
+                                color: Colors.white.withOpacity(0.9),
+                              )
+                            : null,
                       ),
                     );
                   }).toList(),
@@ -732,14 +767,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
               onPressed: () {
                 if (account == null) {
                   context.read<AppProvider>().addAccount(
-                    Account(
-                      id: _uuid.v4(),
-                      name: nameController.text,
-                      type: selectedType,
-                      balance: double.tryParse(balanceController.text) ?? 0,
-                      color: selectedColor,
-                    ),
-                  );
+                        Account(
+                          id: _uuid.v4(),
+                          name: nameController.text,
+                          type: selectedType,
+                          balance: double.tryParse(balanceController.text) ?? 0,
+                          color: selectedColor,
+                        ),
+                      );
                 } else {
                   context.read<AppProvider>().updateAccount(account.id, {
                     'name': nameController.text,
@@ -772,7 +807,6 @@ class _AccountDetailPage extends StatefulWidget {
   final double badDebt;
   final double syncGain;
   final AppProvider provider;
-  final VoidCallback onRecordBalance;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -781,7 +815,6 @@ class _AccountDetailPage extends StatefulWidget {
     required this.badDebt,
     required this.syncGain,
     required this.provider,
-    required this.onRecordBalance,
     required this.onEdit,
     required this.onDelete,
   });
@@ -804,15 +837,18 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
   void _refreshData() {
     // 从 provider 获取最新数据
     try {
-      currentAccount = widget.provider.accounts.firstWhere((a) => a.id == widget.account.id);
+      currentAccount =
+          widget.provider.accounts.firstWhere((a) => a.id == widget.account.id);
 
       // 重新计算坏账和收益
       final transactions = widget.provider.transactions;
       currentBadDebt = transactions
-          .where((tx) => tx.accountId == currentAccount.id && tx.category == '坏账/差额调整')
+          .where((tx) =>
+              tx.accountId == currentAccount.id && tx.category == '坏账/差额调整')
           .fold<double>(0, (sum, tx) => sum + tx.amount);
       currentSyncGain = transactions
-          .where((tx) => tx.accountId == currentAccount.id && tx.category == '余额同步')
+          .where((tx) =>
+              tx.accountId == currentAccount.id && tx.category == '余额同步')
           .fold<double>(0, (sum, tx) => sum + tx.amount);
     } catch (e) {
       // 如果账户被删除，关闭页面
@@ -827,7 +863,9 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isPending = currentAccount.recordedBalance != null;
-    final diff = isPending ? (currentAccount.recordedBalance! - currentAccount.balance) : 0.0;
+    final diff = isPending
+        ? (currentAccount.recordedBalance! - currentAccount.balance)
+        : 0.0;
     final isMobile = Responsive.isMobile(context);
 
     return Scaffold(
@@ -853,45 +891,46 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
           ],
         ),
         // 移动端在 AppBar 显示操作按钮
-        actions: isMobile ? [
-          IconButton(
-            icon: const Icon(Icons.receipt_long),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => AccountTransactionsScreen(
-                    account: currentAccount,
-                  ),
+        actions: isMobile
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.receipt_long),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => AccountTransactionsScreen(
+                          account: currentAccount,
+                        ),
+                      ),
+                    );
+                  },
+                  tooltip: '查看流水',
                 ),
-              );
-            },
-            tooltip: '查看流水',
-          ),
-          IconButton(
-            icon: const Icon(Icons.calculate),
-            onPressed: () async {
-              widget.onRecordBalance();
-              await Future.delayed(const Duration(milliseconds: 100));
-              if (mounted) setState(() => _refreshData());
-            },
-            tooltip: '记录余额',
-          ),
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () async {
-              widget.onEdit();
-              await Future.delayed(const Duration(milliseconds: 100));
-              if (mounted) setState(() => _refreshData());
-            },
-            tooltip: '编辑',
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            onPressed: () => _showDeleteDialog(context),
-            tooltip: '删除',
-          ),
-        ] : null,
+                IconButton(
+                  icon: const Icon(Icons.calculate),
+                  onPressed: () async {
+                    await _showRecordBalanceDialog();
+                    if (mounted) setState(() => _refreshData());
+                  },
+                  tooltip: '记录余额',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit),
+                  onPressed: () async {
+                    widget.onEdit();
+                    await Future.delayed(const Duration(milliseconds: 100));
+                    if (mounted) setState(() => _refreshData());
+                  },
+                  tooltip: '编辑',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete),
+                  onPressed: () => _showDeleteDialog(context),
+                  tooltip: '删除',
+                ),
+              ]
+            : null,
       ),
       body: isMobile
           ? _buildMobileLayout(isDark, isPending, diff)
@@ -934,7 +973,8 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
           margin: const EdgeInsets.all(24),
           child: Card(
             elevation: 2,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -971,8 +1011,7 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
                     label: '校对实际余额',
                     color: Theme.of(context).colorScheme.primary,
                     onPressed: () async {
-                      widget.onRecordBalance();
-                      await Future.delayed(const Duration(milliseconds: 100));
+                      await _showRecordBalanceDialog();
                       if (mounted) setState(() => _refreshData());
                     },
                   ),
@@ -1054,7 +1093,9 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF2a2c2a) : Colors.grey.shade100,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300),
+              border: Border.all(
+                  color:
+                      isDark ? const Color(0xFF3a3c3a) : Colors.grey.shade300),
             ),
             child: Text(
               currentAccount.type,
@@ -1135,11 +1176,25 @@ class _AccountDetailPageState extends State<_AccountDetailPage> {
                 '预期差额',
                 '${diff > 0 ? '+' : ''}¥${diff.toStringAsFixed(2)}',
                 isDark,
-                valueColor: diff < 0 ? AppColors.dangerRed : diff > 0 ? AppColors.positiveGreen : null,
+                valueColor: diff < 0
+                    ? AppColors.dangerRed
+                    : diff > 0
+                        ? AppColors.positiveGreen
+                        : null,
               ),
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showRecordBalanceDialog() {
+    return showDialog(
+      context: context,
+      builder: (context) => _RecordBalanceDialog(
+        account: currentAccount,
+        initialValue: currentAccount.recordedBalance ?? currentAccount.balance,
       ),
     );
   }
@@ -1257,7 +1312,8 @@ class _RecordBalanceDialogState extends State<_RecordBalanceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final recordValue = double.tryParse(_controller.text) ?? widget.initialValue;
+    final recordValue =
+        double.tryParse(_controller.text) ?? widget.initialValue;
     final diff = recordValue - widget.account.balance;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -1270,10 +1326,13 @@ class _RecordBalanceDialogState extends State<_RecordBalanceDialog> {
         children: [
           Text(
             '输入该账户当前的实际持有金额，差额将在月末结算时自动平摊为坏账或收益。',
-            style: TextStyle(fontSize: 14, color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+            style: TextStyle(
+                fontSize: 14,
+                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600),
           ),
           const SizedBox(height: 16),
-          Text('账户: ${widget.account.name}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text('账户: ${widget.account.name}',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
           Text(
             '账面余额: ¥${widget.account.balance.toStringAsFixed(2)}',
             style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
@@ -1293,8 +1352,12 @@ class _RecordBalanceDialogState extends State<_RecordBalanceDialog> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: isDark ? Colors.amber.withOpacity(0.1) : Colors.amber.shade50,
-              border: Border.all(color: isDark ? Colors.amber.withOpacity(0.3) : Colors.amber.shade100),
+              color:
+                  isDark ? Colors.amber.withOpacity(0.1) : Colors.amber.shade50,
+              border: Border.all(
+                  color: isDark
+                      ? Colors.amber.withOpacity(0.3)
+                      : Colors.amber.shade100),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
@@ -1309,7 +1372,9 @@ class _RecordBalanceDialogState extends State<_RecordBalanceDialog> {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
-                    color: diff < 0 ? AppColors.dangerRed : AppColors.positiveGreen,
+                    color: diff < 0
+                        ? AppColors.dangerRed
+                        : AppColors.positiveGreen,
                   ),
                 ),
               ],
@@ -1324,12 +1389,13 @@ class _RecordBalanceDialogState extends State<_RecordBalanceDialog> {
         ),
         ElevatedButton(
           onPressed: () {
+            final messenger = ScaffoldMessenger.of(context);
             context.read<AppProvider>().recordBalance(
-              widget.account.id,
-              recordValue,
-            );
+                  widget.account.id,
+                  recordValue,
+                );
             Navigator.pop(context);
-            ScaffoldMessenger.of(context).showSnackBar(
+            messenger.showSnackBar(
               const SnackBar(content: Text('已记录实际余额')),
             );
           },

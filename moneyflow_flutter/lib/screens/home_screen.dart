@@ -70,9 +70,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _handleSync() async {
     if (_isSyncing || DatabaseService.isMock) return;
-    
+
     setState(() => _isSyncing = true);
-    
+
     try {
       await context.read<AppProvider>().syncData();
       if (mounted) {
@@ -109,17 +109,15 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Row(
         children: [
           // 侧边栏导航（平板和桌面）
-          if (isDesktop || isTablet)
-            _buildSideNav(provider, isDesktop),
-          
+          if (isDesktop || isTablet) _buildSideNav(provider, isDesktop),
+
           // 主内容区域
           Expanded(
             child: Column(
               children: [
                 // 顶部栏（仅在桌面/平板显示）
-                if (isDesktop || isTablet)
-                  _buildTopBar(provider),
-                
+                if (isDesktop || isTablet) _buildTopBar(provider),
+
                 // 内容区域
                 Expanded(
                   child: Center(
@@ -136,16 +134,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      
+
       // 底部导航栏（仅手机）
-      bottomNavigationBar: Responsive.isMobile(context)
-          ? _buildBottomNav()
-          : null,
-      
+      bottomNavigationBar:
+          Responsive.isMobile(context) ? _buildBottomNav() : null,
+
       // 顶部应用栏（仅手机）
-      appBar: Responsive.isMobile(context)
-          ? _buildMobileAppBar(provider)
-          : null,
+      appBar:
+          Responsive.isMobile(context) ? _buildMobileAppBar(provider) : null,
     );
   }
 
@@ -159,9 +155,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       width: isDesktop ? 280 : 80,
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surface : const Color(0xFF0e0f0c), // Keep dark side nav even in light mode for consistency
+        color: isDark
+            ? theme.colorScheme.surface
+            : const Color(
+                0xFF0e0f0c), // Keep dark side nav even in light mode for consistency
         border: Border(
-          right: BorderSide(color: isDark ? theme.dividerColor : const Color(0xFF2a2c2a), width: 1),
+          right: BorderSide(
+              color: isDark ? theme.dividerColor : const Color(0xFF2a2c2a),
+              width: 1),
         ),
       ),
       child: Column(
@@ -328,23 +329,27 @@ class _HomeScreenState extends State<HomeScreen> {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: provider.currentUser!.username == 'local_user'
-                                ? const Color(0xFFFFD11A)
-                                : primaryColor,
+                            color:
+                                provider.currentUser!.username == 'local_user'
+                                    ? const Color(0xFFFFD11A)
+                                    : primaryColor,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Center(
-                            child: provider.currentUser!.username == 'local_user'
-                                ? const Icon(Icons.smartphone, color: Color(0xFF0e0f0c), size: 16)
-                                : Text(
-                                    provider.currentUser!.username[0].toUpperCase(),
-                                    style: TextStyle(
-                                      color: onPrimaryColor,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
-                                      fontFamily: 'Inter',
-                                    ),
-                                  ),
+                            child:
+                                provider.currentUser!.username == 'local_user'
+                                    ? const Icon(Icons.smartphone,
+                                        color: Color(0xFF0e0f0c), size: 16)
+                                    : Text(
+                                        provider.currentUser!.username[0]
+                                            .toUpperCase(),
+                                        style: TextStyle(
+                                          color: onPrimaryColor,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                          fontFamily: 'Inter',
+                                        ),
+                                      ),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -419,8 +424,12 @@ class _HomeScreenState extends State<HomeScreen> {
               Tooltip(
                 message: provider.hideAmounts ? '显示金额' : '隐藏金额',
                 child: _buildIconButton(
-                  icon: provider.hideAmounts ? Icons.visibility_off : Icons.visibility,
-                  color: provider.hideAmounts ? primaryColor : theme.colorScheme.onSurface.withOpacity(0.4),
+                  icon: provider.hideAmounts
+                      ? Icons.visibility_off
+                      : Icons.visibility,
+                  color: provider.hideAmounts
+                      ? primaryColor
+                      : theme.colorScheme.onSurface.withOpacity(0.4),
                   bgColor: provider.hideAmounts
                       ? primaryColor.withOpacity(0.1)
                       : theme.colorScheme.surfaceContainerHighest,
@@ -448,27 +457,37 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? (DatabaseService.isMock ? '本地模式' : '服务器模式 - 已连接')
                     : provider.dbStatus == 'error'
                         ? '连接错误'
-                        : '同步中',
+                        : provider.dbStatus == 'conflict'
+                            ? '远端数据已更新，请先手动同步'
+                            : '同步中',
                 child: _buildIconButton(
                   icon: provider.dbStatus == 'connected'
-                      ? (DatabaseService.isMock ? Icons.smartphone : Icons.cloud_done)
+                      ? (DatabaseService.isMock
+                          ? Icons.smartphone
+                          : Icons.cloud_done)
                       : provider.dbStatus == 'error'
                           ? Icons.cloud_off
-                          : Icons.cloud_sync,
+                          : provider.dbStatus == 'conflict'
+                              ? Icons.sync_problem
+                              : Icons.cloud_sync,
                   color: provider.dbStatus == 'connected'
                       ? (DatabaseService.isMock
                           ? AppColors.warningYellow
                           : AppColors.positiveGreen)
                       : provider.dbStatus == 'error'
                           ? AppColors.dangerRed
-                          : AppColors.warningYellow,
+                          : provider.dbStatus == 'conflict'
+                              ? AppColors.warningYellow
+                              : AppColors.warningYellow,
                   bgColor: provider.dbStatus == 'connected'
                       ? (DatabaseService.isMock
                           ? Colors.amber.withOpacity(0.1)
                           : Colors.green.withOpacity(0.1))
                       : provider.dbStatus == 'error'
                           ? Colors.red.withOpacity(0.1)
-                          : Colors.amber.withOpacity(0.1),
+                          : provider.dbStatus == 'conflict'
+                              ? Colors.amber.withOpacity(0.1)
+                              : Colors.amber.withOpacity(0.1),
                   onTap: null,
                 ),
               ),
@@ -552,12 +571,13 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: isLocalUser
-                    ? const Color(0xFFFFF8E1)
-                    : AppColors.lightMint,
+                color:
+                    isLocalUser ? const Color(0xFFFFF8E1) : AppColors.lightMint,
                 borderRadius: BorderRadius.circular(9999),
                 border: Border.all(
-                  color: isLocalUser ? AppColors.warningYellow : AppColors.wiseGreen,
+                  color: isLocalUser
+                      ? AppColors.warningYellow
+                      : AppColors.wiseGreen,
                   width: 1,
                 ),
               ),
@@ -566,7 +586,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: isLocalUser ? AppColors.darkGreen : AppColors.darkGreen,
+                  color:
+                      isLocalUser ? AppColors.darkGreen : AppColors.darkGreen,
                   fontFamily: 'Inter',
                 ),
               ),
@@ -591,10 +612,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.wiseGreen),
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(AppColors.wiseGreen),
                     ),
                   )
-                : const Icon(Icons.sync, size: 20, color: AppColors.positiveGreen),
+                : const Icon(Icons.sync,
+                    size: 20, color: AppColors.positiveGreen),
             tooltip: '手动同步',
             onPressed: _isSyncing ? null : _handleSync,
           ),
@@ -603,7 +626,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ? (DatabaseService.isMock ? '本地模式' : '已连接')
               : provider.dbStatus == 'error'
                   ? '连接错误'
-                  : '同步中',
+                  : provider.dbStatus == 'conflict'
+                      ? '远端数据已更新，请先手动同步'
+                      : '同步中',
           child: Container(
             margin: const EdgeInsets.only(right: 12),
             padding: const EdgeInsets.all(6),
@@ -614,15 +639,21 @@ class _HomeScreenState extends State<HomeScreen> {
                       : AppColors.lightMint)
                   : provider.dbStatus == 'error'
                       ? const Color(0xFFFFEBEE)
-                      : const Color(0xFFFFF8E1),
+                      : provider.dbStatus == 'conflict'
+                          ? const Color(0xFFFFF8E1)
+                          : const Color(0xFFFFF8E1),
               borderRadius: BorderRadius.circular(9999),
             ),
             child: Icon(
               provider.dbStatus == 'connected'
-                  ? (DatabaseService.isMock ? Icons.smartphone : Icons.cloud_done)
+                  ? (DatabaseService.isMock
+                      ? Icons.smartphone
+                      : Icons.cloud_done)
                   : provider.dbStatus == 'error'
                       ? Icons.cloud_off
-                      : Icons.cloud_sync,
+                      : provider.dbStatus == 'conflict'
+                          ? Icons.sync_problem
+                          : Icons.cloud_sync,
               size: 16,
               color: provider.dbStatus == 'connected'
                   ? (DatabaseService.isMock
@@ -630,7 +661,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       : AppColors.positiveGreen)
                   : provider.dbStatus == 'error'
                       ? AppColors.dangerRed
-                      : AppColors.warningYellow,
+                      : provider.dbStatus == 'conflict'
+                          ? AppColors.warningYellow
+                          : AppColors.warningYellow,
             ),
           ),
         ),

@@ -8,6 +8,7 @@ import '../services/database_service.dart';
 import '../services/encryption_service.dart';
 import '../services/backup_service.dart';
 import '../services/settings_service.dart';
+import '../services/ledger_service.dart';
 
 class AppProvider with ChangeNotifier {
   User? _currentUser;
@@ -20,6 +21,8 @@ class AppProvider with ChangeNotifier {
   bool _isDataLoaded = false;
   String _dbStatus = 'connected';
   bool _hideAmounts = false;
+  int _vaultVersion = 0;
+  String? _vaultUpdatedAt;
 
   // Theme settings: 'wise' or 'airbnb'
   String _appThemeMode = 'wise';
@@ -35,6 +38,8 @@ class AppProvider with ChangeNotifier {
   bool get isDataLoaded => _isDataLoaded;
   String get dbStatus => _dbStatus;
   bool get hideAmounts => _hideAmounts;
+  int get vaultVersion => _vaultVersion;
+  String? get vaultUpdatedAt => _vaultUpdatedAt;
   String get appThemeMode => _appThemeMode;
   String get appBrightness => _appBrightness;
 
@@ -65,7 +70,11 @@ class AppProvider with ChangeNotifier {
 
   /// 设置亮度模式 (light / dark / system)
   Future<void> setBrightness(String brightness) async {
-    if (brightness != 'light' && brightness != 'dark' && brightness != 'system') return;
+    if (brightness != 'light' &&
+        brightness != 'dark' &&
+        brightness != 'system') {
+      return;
+    }
     _appBrightness = brightness;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
@@ -85,7 +94,7 @@ class AppProvider with ChangeNotifier {
     await _loadHideAmountsSetting();
     await _loadThemeSettings();
     await DatabaseService.initialize();
-    
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final username = prefs.getString('MF_USERNAME');
@@ -99,7 +108,8 @@ class AppProvider with ChangeNotifier {
       if (DatabaseService.isMock && username == 'local_user') {
         const fixedSalt = 'bG9jYWxfbW9kZV9zYWx0'; // base64 of 'local_mode_salt'
         final localUser = User(username: 'local_user', salt: fixedSalt);
-        final key = await EncryptionService.deriveKey('local_password', fixedSalt);
+        final key =
+            await EncryptionService.deriveKey('local_password', fixedSalt);
         await login(localUser, key);
         return true;
       }
@@ -144,6 +154,9 @@ class AppProvider with ChangeNotifier {
       final cloudVault = await DatabaseService.getVault(user.username);
 
       if (cloudVault != null) {
+        _vaultVersion =
+            cloudVault['version'] is int ? cloudVault['version'] as int : 0;
+        _vaultUpdatedAt = cloudVault['updatedAt'] as String?;
         final decrypted = await EncryptionService.decrypt(
           {'iv': cloudVault['iv'], 'data': cloudVault['data']},
           key,
@@ -156,16 +169,19 @@ class AppProvider with ChangeNotifier {
             .toList();
         // 加载自定义设置
         if (decrypted['expenseCategories'] != null) {
-          _expenseCategories = List<String>.from(decrypted['expenseCategories']);
+          _expenseCategories =
+              List<String>.from(decrypted['expenseCategories']);
           await SettingsService.setExpenseCategories(_expenseCategories);
         } else {
-          _expenseCategories = await SettingsService.getExpenseCategories(includeSystem: true);
+          _expenseCategories =
+              await SettingsService.getExpenseCategories(includeSystem: true);
         }
         if (decrypted['incomeCategories'] != null) {
           _incomeCategories = List<String>.from(decrypted['incomeCategories']);
           await SettingsService.setIncomeCategories(_incomeCategories);
         } else {
-          _incomeCategories = await SettingsService.getIncomeCategories(includeSystem: true);
+          _incomeCategories =
+              await SettingsService.getIncomeCategories(includeSystem: true);
         }
         if (decrypted['accountColors'] != null) {
           _accountColors = List<String>.from(decrypted['accountColors']);
@@ -174,9 +190,13 @@ class AppProvider with ChangeNotifier {
           _accountColors = await SettingsService.getAccountColors();
         }
       } else {
+        _vaultVersion = 0;
+        _vaultUpdatedAt = null;
         // 新用户，加载默认设置
-        _expenseCategories = await SettingsService.getExpenseCategories(includeSystem: true);
-        _incomeCategories = await SettingsService.getIncomeCategories(includeSystem: true);
+        _expenseCategories =
+            await SettingsService.getExpenseCategories(includeSystem: true);
+        _incomeCategories =
+            await SettingsService.getIncomeCategories(includeSystem: true);
         _accountColors = await SettingsService.getAccountColors();
       }
 
@@ -206,9 +226,18 @@ class AppProvider with ChangeNotifier {
       };
 
       final encrypted = await EncryptionService.encrypt(data, _sessionKey!);
-      await DatabaseService.saveVault(_currentUser!.username, encrypted);
+      final result = await DatabaseService.saveVault(
+        _currentUser!.username,
+        encrypted,
+        expectedVersion: _vaultVersion,
+      );
+      _vaultVersion = result.version;
+      _vaultUpdatedAt = result.updatedAt;
 
       _dbStatus = 'connected';
+      notifyListeners();
+    } on VaultConflictException {
+      _dbStatus = 'conflict';
       notifyListeners();
     } catch (e) {
       _dbStatus = 'error';
@@ -226,14 +255,7 @@ class AppProvider with ChangeNotifier {
     final index = _accounts.indexWhere((a) => a.id == id);
     if (index != -1) {
       final acc = _accounts[index];
-      _accounts[index] = Account(
-        id: acc.id,
-        name: fields['name'] ?? acc.name,
-        type: fields['type'] ?? acc.type,
-        balance: fields['balance'] ?? acc.balance,
-        recordedBalance: fields['recordedBalance'] ?? acc.recordedBalance,
-        color: fields['color'] ?? acc.color,
-      );
+      _accounts[index] = LedgerService.updateAccount(acc, fields);
       notifyListeners();
       saveData();
     }
@@ -248,35 +270,7 @@ class AppProvider with ChangeNotifier {
 
   void addTransaction(Transaction tx) {
     _transactions.insert(0, tx);
-    
-    // Update account balances
-    for (var i = 0; i < _accounts.length; i++) {
-      var acc = _accounts[i];
-      var balance = acc.balance;
-
-      if (acc.id == tx.accountId) {
-        if (tx.type == TransactionType.expense) {
-          balance -= tx.amount;
-        } else if (tx.type == TransactionType.income) {
-          balance += tx.amount;
-        } else if (tx.type == TransactionType.transfer) {
-          balance -= tx.amount;
-        }
-      }
-
-      if (tx.type == TransactionType.transfer && acc.id == tx.toAccountId) {
-        balance += tx.amount;
-      }
-
-      _accounts[i] = Account(
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        balance: double.parse(balance.toStringAsFixed(2)),
-        recordedBalance: acc.recordedBalance,
-        color: acc.color,
-      );
-    }
+    _accounts = LedgerService.applyTransaction(_accounts, tx);
 
     notifyListeners();
     saveData();
@@ -284,83 +278,21 @@ class AppProvider with ChangeNotifier {
 
   void deleteTransaction(String txId) {
     final tx = _transactions.firstWhere((t) => t.id == txId);
-    
-    // Reverse balance changes
-    for (var i = 0; i < _accounts.length; i++) {
-      var acc = _accounts[i];
-      var balance = acc.balance;
-
-      if (acc.id == tx.accountId) {
-        if (tx.type == TransactionType.expense) {
-          balance += tx.amount;
-        } else if (tx.type == TransactionType.income) {
-          balance -= tx.amount;
-        } else if (tx.type == TransactionType.transfer) {
-          balance += tx.amount;
-        }
-      }
-
-      if (tx.type == TransactionType.transfer && acc.id == tx.toAccountId) {
-        balance -= tx.amount;
-      }
-
-      _accounts[i] = Account(
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        balance: double.parse(balance.toStringAsFixed(2)),
-        recordedBalance: acc.recordedBalance,
-        color: acc.color,
-      );
-    }
-
+    _accounts = LedgerService.applyTransaction(_accounts, tx, reverse: true);
     _transactions.removeWhere((t) => t.id == txId);
     notifyListeners();
     saveData();
   }
 
   void updateTransaction(String txId, Map<String, dynamic> updates) {
-    // 先删除旧交易（恢复余额）
     final oldTx = _transactions.firstWhere((t) => t.id == txId);
-    
-    // Reverse old balance changes
-    for (var i = 0; i < _accounts.length; i++) {
-      var acc = _accounts[i];
-      var balance = acc.balance;
-
-      if (acc.id == oldTx.accountId) {
-        if (oldTx.type == TransactionType.expense) {
-          balance += oldTx.amount;
-        } else if (oldTx.type == TransactionType.income) {
-          balance -= oldTx.amount;
-        } else if (oldTx.type == TransactionType.transfer) {
-          balance += oldTx.amount;
-        }
-      }
-
-      if (oldTx.type == TransactionType.transfer && acc.id == oldTx.toAccountId) {
-        balance -= oldTx.amount;
-      }
-
-      _accounts[i] = Account(
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        balance: double.parse(balance.toStringAsFixed(2)),
-        recordedBalance: acc.recordedBalance,
-        color: acc.color,
-      );
-    }
-
-    // 移除旧交易
-    _transactions.removeWhere((t) => t.id == txId);
 
     // 创建新交易
     final typeStr = updates['type'] as String;
-    final newType = typeStr == 'income' 
-        ? TransactionType.income 
-        : typeStr == 'expense' 
-            ? TransactionType.expense 
+    final newType = typeStr == 'income'
+        ? TransactionType.income
+        : typeStr == 'expense'
+            ? TransactionType.expense
             : TransactionType.transfer;
 
     final newTx = Transaction(
@@ -374,36 +306,13 @@ class AppProvider with ChangeNotifier {
       note: updates['note'] as String,
     );
 
-    // 添加新交易（应用新余额）
+    _accounts = LedgerService.replaceTransaction(
+      _accounts,
+      oldTransaction: oldTx,
+      newTransaction: newTx,
+    );
+    _transactions.removeWhere((t) => t.id == txId);
     _transactions.insert(0, newTx);
-    
-    for (var i = 0; i < _accounts.length; i++) {
-      var acc = _accounts[i];
-      var balance = acc.balance;
-
-      if (acc.id == newTx.accountId) {
-        if (newTx.type == TransactionType.expense) {
-          balance -= newTx.amount;
-        } else if (newTx.type == TransactionType.income) {
-          balance += newTx.amount;
-        } else if (newTx.type == TransactionType.transfer) {
-          balance -= newTx.amount;
-        }
-      }
-
-      if (newTx.type == TransactionType.transfer && acc.id == newTx.toAccountId) {
-        balance += newTx.amount;
-      }
-
-      _accounts[i] = Account(
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        balance: double.parse(balance.toStringAsFixed(2)),
-        recordedBalance: acc.recordedBalance,
-        color: acc.color,
-      );
-    }
 
     notifyListeners();
     saveData();
@@ -413,53 +322,16 @@ class AppProvider with ChangeNotifier {
     final index = _accounts.indexWhere((a) => a.id == accountId);
     if (index != -1) {
       final acc = _accounts[index];
-      _accounts[index] = Account(
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        balance: acc.balance,
-        recordedBalance: newBalance,
-        color: acc.color,
-      );
+      _accounts[index] = LedgerService.recordBalance(acc, newBalance);
       notifyListeners();
       saveData();
     }
   }
 
   void settleAll(DateTime settlementDate) {
-    final newTransactions = <Transaction>[];
-    
-    // 使用结算月份的最后一天作为交易日期
-    final lastDayOfMonth = DateTime(settlementDate.year, settlementDate.month + 1, 0);
-    
-    for (var i = 0; i < _accounts.length; i++) {
-      final acc = _accounts[i];
-      if (acc.recordedBalance == null) continue;
-
-      final diff = double.parse((acc.recordedBalance! - acc.balance).toStringAsFixed(2));
-      if (diff != 0) {
-        newTransactions.add(Transaction(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-          accountId: acc.id,
-          type: diff > 0 ? TransactionType.income : TransactionType.expense,
-          amount: diff.abs(),
-          category: diff > 0 ? '余额同步' : '坏账/差额调整',
-          date: lastDayOfMonth,
-          note: '系统自动修正',
-        ));
-      }
-
-      _accounts[i] = Account(
-        id: acc.id,
-        name: acc.name,
-        type: acc.type,
-        balance: acc.recordedBalance!,
-        recordedBalance: null,
-        color: acc.color,
-      );
-    }
-
-    _transactions.insertAll(0, newTransactions);
+    final result = LedgerService.settleAll(_accounts, settlementDate);
+    _accounts = result.accounts;
+    _transactions.insertAll(0, result.transactions);
     notifyListeners();
     saveData();
   }
@@ -474,6 +346,8 @@ class AppProvider with ChangeNotifier {
     _incomeCategories = [];
     _accountColors = [];
     _isDataLoaded = false;
+    _vaultVersion = 0;
+    _vaultUpdatedAt = null;
     notifyListeners();
   }
 
@@ -515,6 +389,9 @@ class AppProvider with ChangeNotifier {
       final cloudVault = await DatabaseService.getVault(_currentUser!.username);
 
       if (cloudVault != null) {
+        _vaultVersion =
+            cloudVault['version'] is int ? cloudVault['version'] as int : 0;
+        _vaultUpdatedAt = cloudVault['updatedAt'] as String?;
         final decrypted = await EncryptionService.decrypt(
           {'iv': cloudVault['iv'], 'data': cloudVault['data']},
           _sessionKey!,
@@ -527,7 +404,8 @@ class AppProvider with ChangeNotifier {
             .toList();
         // 同步自定义设置
         if (decrypted['expenseCategories'] != null) {
-          _expenseCategories = List<String>.from(decrypted['expenseCategories']);
+          _expenseCategories =
+              List<String>.from(decrypted['expenseCategories']);
           await SettingsService.setExpenseCategories(_expenseCategories);
         }
         if (decrypted['incomeCategories'] != null) {
@@ -577,7 +455,7 @@ class AppProvider with ChangeNotifier {
   Future<BackupData> importBackup() async {
     try {
       final backupData = await BackupService.importFromFile();
-      
+
       if (!backupData.isValid()) {
         throw Exception('备份文件数据不完整或格式错误');
       }
@@ -590,7 +468,8 @@ class AppProvider with ChangeNotifier {
   }
 
   /// 恢复数据（替换当前数据）
-  Future<void> restoreFromBackup(BackupData backupData, {bool merge = false}) async {
+  Future<void> restoreFromBackup(BackupData backupData,
+      {bool merge = false}) async {
     try {
       if (merge) {
         // 合并模式：保留现有数据，添加新数据
@@ -602,7 +481,7 @@ class AppProvider with ChangeNotifier {
 
       // 保存到云端
       await saveData();
-      
+
       debugPrint('Data restored successfully');
     } catch (e) {
       debugPrint('Restore backup failed: $e');
@@ -639,7 +518,7 @@ class AppProvider with ChangeNotifier {
 
     for (final account in backupData.accounts) {
       String newId = account.id;
-      
+
       // 如果 ID 冲突，生成新 ID
       if (existingAccountIds.contains(account.id)) {
         newId = DateTime.now().millisecondsSinceEpoch.toString();
@@ -662,8 +541,9 @@ class AppProvider with ChangeNotifier {
 
     for (final transaction in backupData.transactions) {
       String newId = transaction.id;
-      String newAccountId = accountIdMap[transaction.accountId] ?? transaction.accountId;
-      String? newToAccountId = transaction.toAccountId != null 
+      String newAccountId =
+          accountIdMap[transaction.accountId] ?? transaction.accountId;
+      String? newToAccountId = transaction.toAccountId != null
           ? (accountIdMap[transaction.toAccountId!] ?? transaction.toAccountId)
           : null;
 
@@ -695,7 +575,8 @@ class AppProvider with ChangeNotifier {
     return {
       'accountCount': _accounts.length,
       'transactionCount': _transactions.length,
-      'totalBalance': _accounts.fold<double>(0, (sum, acc) => sum + acc.balance),
+      'totalBalance':
+          _accounts.fold<double>(0, (sum, acc) => sum + acc.balance),
       'dateRange': _getDateRange(),
       'categories': _getCategories(),
     };

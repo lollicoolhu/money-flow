@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze *)",
+      "Bash(git checkout *)",
+      "Bash(flutter build *)",
+      "Bash(flutter run *)",
+      "Bash(claude mcp *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "mcp__stitch__list_design_systems",
+      "mcp__stitch__list_projects",
+      "Bash(/Users/hutianhang/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/scripts/start-server.sh *)",
+      "Bash(flutter pub *)"
+    ]
+  }
+}
