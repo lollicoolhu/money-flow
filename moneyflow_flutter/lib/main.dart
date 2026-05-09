@@ -77,12 +77,12 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _checkAutoLogin() async {
     final provider = context.read<AppProvider>();
-    
+
     // 尝试自动登录
     final success = await provider.tryAutoLogin();
-    
+
     if (!mounted) return;
-    
+
     // 根据结果导航到相应页面
     if (success) {
       // 自动登录成功，检查是否需要 PIN 验证
@@ -126,20 +126,6 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Icon(
-                Icons.account_balance_wallet,
-                color: theme.colorScheme.onPrimary,
-                size: 40,
-              ),
-            ),
-            const SizedBox(height: 24),
             Text(
               'MoneyFlow',
               style: TextStyle(
@@ -151,7 +137,8 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(height: 48),
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+              valueColor:
+                  AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
               strokeWidth: 2,
             ),
             const SizedBox(height: 16),

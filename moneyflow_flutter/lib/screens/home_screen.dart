@@ -537,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
       destinations: _navItems
           .map((item) => NavigationDestination(
                 icon: Icon(item.icon),
-                selectedIcon: Icon(item.icon, color: AppColors.darkGreen),
+                selectedIcon: Icon(item.icon),
                 label: item.label,
               ))
           .toList(),
@@ -553,20 +553,6 @@ class _HomeScreenState extends State<HomeScreen> {
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: AppColors.wiseGreen,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: const Icon(
-              Icons.account_balance_wallet,
-              color: AppColors.darkGreen,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 8),
           if (provider.currentUser != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

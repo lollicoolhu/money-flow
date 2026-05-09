@@ -13,7 +13,8 @@ class DatabaseService {
   static const String _defaultServerUrl = 'https://iwallet.2010100.xyz/api';
 
   // 默认 URL
-  static String get _defaultUrl => _defaultServerUrl;
+  static String get _defaultUrl =>
+      kDebugMode && kIsWeb ? 'http://localhost:8080/api' : _defaultServerUrl;
 
   static bool _useMock = false;
   static String _serverUrl = _defaultUrl;
@@ -25,7 +26,8 @@ class DatabaseService {
 
     final prefs = await SharedPreferences.getInstance();
     _useMock = prefs.getBool(_storageKeyMock) ?? false;
-    _serverUrl = prefs.getString(_storageKeyUrl) ?? _defaultUrl;
+    _serverUrl = _normalizeServerUrl(prefs.getString(_storageKeyUrl));
+    await prefs.setString(_storageKeyUrl, _serverUrl);
     _initialized = true;
 
     // 在调试模式下打印配置信息
@@ -42,6 +44,18 @@ class DatabaseService {
 
   /// 获取服务器地址
   static String get url => _serverUrl;
+
+  static String _normalizeServerUrl(String? url) {
+    final serverUrl = url == null || url.isEmpty ? _defaultUrl : url;
+    if (kDebugMode &&
+        kIsWeb &&
+        (serverUrl == _defaultServerUrl ||
+            serverUrl == 'http://localhost:2096/api' ||
+            serverUrl == 'http://127.0.0.1:2096/api')) {
+      return 'http://localhost:8080/api';
+    }
+    return serverUrl;
+  }
 
   /// 设置演示模式
   static Future<void> setMockMode(bool enabled) async {
@@ -67,8 +81,10 @@ class DatabaseService {
       },
       {
         'name': '本地开发服务器',
-        'url': 'http://localhost:2096/api',
-        'description': '本地开发环境'
+        'url': kDebugMode && kIsWeb
+            ? 'http://localhost:8080/api'
+            : 'http://localhost:2096/api',
+        'description': kDebugMode && kIsWeb ? '本地 Web 调试代理' : '本地开发环境'
       },
     ];
   }

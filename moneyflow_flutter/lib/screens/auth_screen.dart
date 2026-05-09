@@ -18,7 +18,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _serverUrlController = TextEditingController();
-  
+
   bool _isLogin = true;
   bool _loading = false;
   String? _error;
@@ -50,12 +50,12 @@ class _AuthScreenState extends State<AuthScreen> {
       _testingConnection = true;
       _serverConnected = null;
     });
-    
-    final url = _serverUrlController.text.isNotEmpty 
-        ? _serverUrlController.text 
+
+    final url = _serverUrlController.text.isNotEmpty
+        ? _serverUrlController.text
         : DatabaseService.url;
     final connected = await DatabaseService.testConnection(url);
-    
+
     if (mounted) {
       setState(() {
         _testingConnection = false;
@@ -82,11 +82,12 @@ class _AuthScreenState extends State<AuthScreen> {
         // 使用固定的 Base64 编码的 salt，确保每次生成相同的 key
         const fixedSalt = 'bG9jYWxfbW9kZV9zYWx0'; // base64 of 'local_mode_salt'
         final localUser = User(username: 'local_user', salt: fixedSalt);
-        final key = await EncryptionService.deriveKey('local_password', fixedSalt);
-        
+        final key =
+            await EncryptionService.deriveKey('local_password', fixedSalt);
+
         if (!mounted) return;
         await context.read<AppProvider>().login(localUser, key);
-        
+
         if (mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -110,12 +111,12 @@ class _AuthScreenState extends State<AuthScreen> {
 
         final key = await EncryptionService.deriveKey(password, user.salt);
         if (!mounted) return;
-        
+
         await context.read<AppProvider>().login(
-          user,
-          key,
-        );
-        
+              user,
+              key,
+            );
+
         // 登录成功，导航到主页
         if (mounted) {
           Navigator.of(context).pushReplacement(
@@ -126,15 +127,15 @@ class _AuthScreenState extends State<AuthScreen> {
         final salt = EncryptionService.generateSalt();
         final newUser = User(username: username, salt: salt);
         final key = await EncryptionService.deriveKey(password, salt);
-        
+
         await DatabaseService.registerUser(newUser);
         if (!mounted) return;
-        
+
         await context.read<AppProvider>().login(
-          newUser,
-          key,
-        );
-        
+              newUser,
+              key,
+            );
+
         // 注册成功，导航到主页
         if (mounted) {
           Navigator.of(context).pushReplacement(
@@ -157,7 +158,9 @@ class _AuthScreenState extends State<AuthScreen> {
     final cardBg = isDark ? const Color(0xFF1e201e) : AppColors.background;
     final textColor = isDark ? Colors.white : AppColors.nearBlack;
     final mutedColor = isDark ? AppColors.gray : AppColors.gray;
-    final inputFill = isDark ? const Color(0xFF262826) : AppColors.lightSurface.withOpacity(0.5);
+    final inputFill = isDark
+        ? const Color(0xFF262826)
+        : AppColors.lightSurface.withOpacity(0.5);
     final borderColor = isDark ? const Color(0xFF2a2c2a) : AppColors.ringColor;
 
     return Scaffold(
@@ -183,21 +186,6 @@ class _AuthScreenState extends State<AuthScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Logo
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: AppColors.wiseGreen,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: const Icon(
-                    Icons.account_balance_wallet,
-                    color: AppColors.darkGreen,
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(height: 20),
                 Text(
                   'MoneyFlow',
                   style: TextStyle(
@@ -238,7 +226,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
-                          color: isDark ? AppColors.wiseGreen : AppColors.nearBlack,
+                          color: isDark
+                              ? AppColors.wiseGreen
+                              : AppColors.nearBlack,
                           width: 1,
                         ),
                       ),
@@ -264,7 +254,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(
-                          color: isDark ? AppColors.wiseGreen : AppColors.nearBlack,
+                          color: isDark
+                              ? AppColors.wiseGreen
+                              : AppColors.nearBlack,
                           width: 1,
                         ),
                       ),
@@ -373,9 +365,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           )
                         : Text(
-                            _useMockMode
-                                ? '开始使用'
-                                : (_isLogin ? '登录' : '创建新账户'),
+                            _useMockMode ? '开始使用' : (_isLogin ? '登录' : '创建新账户'),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -388,7 +378,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 14),
 
                 TextButton(
-                  onPressed: () => setState(() => _showSettings = !_showSettings),
+                  onPressed: () =>
+                      setState(() => _showSettings = !_showSettings),
                   child: Text(
                     _showSettings ? '隐藏高级设置' : '高级设置',
                     style: TextStyle(
@@ -424,9 +415,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       children: [
                         Icon(
                           _useMockMode ? Icons.smartphone : Icons.cloud,
-                          color: _useMockMode
-                              ? AppColors.wiseGreen
-                              : mutedColor,
+                          color:
+                              _useMockMode ? AppColors.wiseGreen : mutedColor,
                           size: 20,
                         ),
                         const SizedBox(width: 12),
@@ -444,9 +434,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                               ),
                               Text(
-                                _useMockMode
-                                    ? '数据存储在本地'
-                                    : '连接到远程服务器',
+                                _useMockMode ? '数据存储在本地' : '连接到远程服务器',
                                 style: TextStyle(
                                   color: mutedColor,
                                   fontSize: 11,
@@ -458,7 +446,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         Switch(
                           value: _useMockMode,
-                          onChanged: (value) => setState(() => _useMockMode = value),
+                          onChanged: (value) =>
+                              setState(() => _useMockMode = value),
                         ),
                       ],
                     ),
@@ -468,7 +457,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _serverUrlController,
-                      style: TextStyle(color: textColor, fontSize: 13, fontFamily: 'Inter'),
+                      style: TextStyle(
+                          color: textColor, fontSize: 13, fontFamily: 'Inter'),
                       onChanged: (_) => setState(() => _serverConnected = null),
                       decoration: InputDecoration(
                         labelText: '服务器 API 地址',
@@ -490,7 +480,9 @@ class _AuthScreenState extends State<AuthScreen> {
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: isDark ? AppColors.wiseGreen : AppColors.nearBlack,
+                            color: isDark
+                                ? AppColors.wiseGreen
+                                : AppColors.nearBlack,
                             width: 1,
                           ),
                         ),
