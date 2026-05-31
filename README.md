@@ -95,19 +95,10 @@ The application now supports shared accounts with the following capabilities:
 
 **Implementation**: Uses SHA-256(accountId) to derive fixed encryption keys, allowing all authorized users to access shared data without complex key exchange.
 
-See [IMPLEMENTATION_COMPLETE.md](IMPLEMENTATION_COMPLETE.md) for full details.
-
 ## Documentation
 
-- [Project Structure](PROJECT_STRUCTURE.md)
-- [Quick Start Guide](QUICK_START.md)
 - [Flutter App README](moneyflow_flutter/README.md)
 - [Server API README](server/README.md)
-- [Shared Account Design](SHARED_ACCOUNT_DESIGN.md)
-- [Shared Account Implementation](SHARED_ACCOUNT_IMPLEMENTATION.md)
-- [Implementation Complete](IMPLEMENTATION_COMPLETE.md)
-- [Quick Test Guide](QUICK_TEST_GUIDE.md)
-- [Complete Test Guide](TEST_SHARED_ACCOUNTS_COMPLETE.md)
 - [Android Build Guide](moneyflow_flutter/ANDROID_BUILD.md)
 
 ## License
