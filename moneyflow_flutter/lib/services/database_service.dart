@@ -14,7 +14,7 @@ class DatabaseService {
 
   // 默认 URL
   static String get _defaultUrl =>
-      kDebugMode && kIsWeb ? 'http://localhost:8080/api' : _defaultServerUrl;
+      kDebugMode && kIsWeb ? 'http://localhost:3001/api' : _defaultServerUrl;
 
   static bool _useMock = false;
   static String _serverUrl = _defaultUrl;
