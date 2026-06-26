@@ -46,17 +46,15 @@ class FlowTransactionsScreen extends StatelessWidget {
     }
     final dateKeys = groups.keys.toList()..sort((a, b) => b.compareTo(a));
 
-    return ListView(
-      padding: EdgeInsets.zero,
+    return FlowStickyHeaderPage(
+      header: FlowSectionHeader(
+        caption: 'STREAM',
+        title: '资金流水',
+        subtitle:
+            '流入 ${FlowFormat.amount(mIncome, hide: hide)} · 流出 ${FlowFormat.amount(mExpense, hide: hide)}',
+        titleSize: isMobile ? 28 : 40,
+      ),
       children: [
-        FlowSectionHeader(
-          caption: 'STREAM',
-          title: '资金流水',
-          subtitle:
-              '流入 ${FlowFormat.amount(mIncome, hide: hide)} · 流出 ${FlowFormat.amount(mExpense, hide: hide)}',
-          titleSize: isMobile ? 28 : 40,
-        ),
-        const SizedBox(height: 26),
         if (stream.isEmpty)
           _empty(c)
         else

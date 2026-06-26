@@ -49,20 +49,21 @@ class FlowMoreScreen extends StatelessWidget {
           () => _showHelp(context, c)),
     ];
 
-    return ListView(
-      padding: EdgeInsets.zero,
+    return FlowStickyHeaderPage(
+      header: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: FlowSectionHeader(
+          caption: 'SETTINGS',
+          title: '更多',
+          titleSize: isMobile ? 28 : 40,
+        ),
+      ),
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FlowSectionHeader(
-                caption: 'SETTINGS',
-                title: '更多',
-                titleSize: isMobile ? 28 : 40,
-              ),
-              const SizedBox(height: 24),
               _profileCard(c, username, isMock, online),
               const SizedBox(height: 18),
               _toggleCard(context, c, provider, isDark),

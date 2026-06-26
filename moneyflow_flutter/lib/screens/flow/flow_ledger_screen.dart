@@ -32,16 +32,14 @@ class FlowLedgerScreen extends StatelessWidget {
       }
     }
 
-    return ListView(
-      padding: EdgeInsets.zero,
+    return FlowStickyHeaderPage(
+      header: FlowSectionHeader(
+        caption: 'LEDGER',
+        title: '校正账本',
+        subtitle: '手动修改账户余额产生的差额，逐笔可追溯',
+        titleSize: isMobile ? 28 : 40,
+      ),
       children: [
-        FlowSectionHeader(
-          caption: 'LEDGER',
-          title: '校正账本',
-          subtitle: '手动修改账户余额产生的差额，逐笔可追溯',
-          titleSize: isMobile ? 28 : 40,
-        ),
-        const SizedBox(height: 26),
         Row(
           children: [
             Expanded(

@@ -77,6 +77,37 @@ class FlowSectionHeader extends StatelessWidget {
   }
 }
 
+/// 固定表头页：[header] 固定在顶部不随滚动，[children] 在下方可滚动区域内滚动。
+class FlowStickyHeaderPage extends StatelessWidget {
+  final Widget header;
+  final List<Widget> children;
+  final double gap;
+
+  const FlowStickyHeaderPage({
+    super.key,
+    required this.header,
+    required this.children,
+    this.gap = 18,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        SizedBox(height: gap),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 20),
+            children: children,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// A pill button with border + soft surface, used for header actions.
 class FlowPillButton extends StatelessWidget {
   final String label;

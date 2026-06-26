@@ -32,20 +32,18 @@ class FlowAccountsScreen extends StatelessWidget {
     final cardH = isMobile ? 212.0 : 340.0;
     final crossAxisCount = isMobile ? 2 : null;
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        FlowSectionHeader(
-          caption: 'RESERVOIRS',
-          title: '账户水库',
-          subtitle: '液面高度 = 相对余额 · 总资产 ${FlowFormat.amount(assets, hide: hide)}',
-          titleSize: isMobile ? 28 : 40,
-          trailing: FlowPillButton(
-            label: '＋ 添加账户',
-            onTap: () => _showAddAccount(context),
-          ),
+    return FlowStickyHeaderPage(
+      header: FlowSectionHeader(
+        caption: 'RESERVOIRS',
+        title: '账户水库',
+        subtitle: '液面高度 = 相对余额 · 总资产 ${FlowFormat.amount(assets, hide: hide)}',
+        titleSize: isMobile ? 28 : 40,
+        trailing: FlowPillButton(
+          label: '＋ 添加账户',
+          onTap: () => _showAddAccount(context),
         ),
-        const SizedBox(height: 26),
+      ),
+      children: [
         if (accounts.isEmpty)
           _empty(c)
         else
