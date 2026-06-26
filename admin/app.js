@@ -107,6 +107,7 @@ function switchPage(page) {
   if (page === 'dashboard') loadStats();
   if (page === 'users') loadUsers();
   if (page === 'decrypt') loadDecryptPage();
+  if (page === 'database') loadDbInfo();
 }
 
 // 加载统计数据
@@ -759,6 +760,143 @@ function downloadDecryptedData() {
   
   URL.revokeObjectURL(url);
   showToast('下载已开始', 'success');
+}
+
+// ==================== 数据库管理功能 ====================
+
+// 加载数据库信息
+async function loadDbInfo() {
+  const el = document.getElementById('dbInfoContent');
+  el.innerHTML = '<div class="col-12 text-muted">加载中…</div>';
+  try {
+    const info = await fetchAPI('/api/admin/db/info');
+    el.innerHTML = `
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 bg-light rounded text-center">
+          <div class="h3 text-primary mb-1">${info.users}</div>
+          <div class="text-muted small">用户数</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 bg-light rounded text-center">
+          <div class="h3 text-success mb-1">${info.vaults}</div>
+          <div class="text-muted small">Vault 数</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 bg-light rounded text-center">
+          <div class="h3 text-warning mb-1">${info.dbSize != null ? formatBytes(info.dbSize) : '-'}</div>
+          <div class="text-muted small">文件大小</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 bg-light rounded">
+          <div class="small text-muted mb-1">数据库路径</div>
+          <code class="small" style="word-break:break-all">${escapeHtml(info.dbPath)}</code>
+        </div>
+      </div>
+    `;
+  } catch (e) {
+    el.innerHTML = `<div class="col-12"><div class="alert alert-danger mb-0">加载失败：${e.message}</div></div>`;
+  }
+}
+
+// 下载 JSON 备份
+function downloadDump() {
+  const url = `${API_URL}/api/admin/db/dump`;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  a.click();
+  showToast('备份下载已开始', 'success');
+}
+
+// 从 JSON 备份恢复
+async function restoreFromJson() {
+  const fileInput = document.getElementById('restoreFile');
+  const resultEl = document.getElementById('restoreResult');
+
+  if (!fileInput.files.length) {
+    showToast('请先选择备份文件', 'warning');
+    return;
+  }
+
+  if (!confirm('确认从备份文件恢复？操作为幂等 UPSERT，不会删除现有多余记录，但会覆盖同 username 的数据。')) return;
+
+  showLoading();
+  resultEl.className = 'd-none';
+  try {
+    const text = await fileInput.files[0].text();
+    const dump = JSON.parse(text);
+
+    if (!dump.users || !dump.vaults) {
+      throw new Error('文件格式错误：缺少 users 或 vaults 字段');
+    }
+
+    const res = await fetch(`${API_URL}/api/admin/db/restore`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ users: dump.users, vaults: dump.vaults }),
+    });
+    const result = await res.json();
+
+    if (result.success) {
+      resultEl.className = 'alert alert-success';
+      resultEl.textContent = result.message;
+      showToast('恢复成功', 'success');
+      loadDbInfo();
+    } else {
+      throw new Error(result.message);
+    }
+  } catch (e) {
+    resultEl.className = 'alert alert-danger';
+    resultEl.textContent = '恢复失败：' + e.message;
+    showToast('恢复失败', 'danger');
+  }
+  hideLoading();
+}
+
+// 执行 MongoDB 迁移
+async function runMongoMigration() {
+  const mongoUri    = document.getElementById('mongoUri').value.trim();
+  const mongoDbName = document.getElementById('mongoDbName').value.trim() || 'moneyflow_db';
+  const logEl       = document.getElementById('migrateLog');
+  const logContent  = document.getElementById('migrateLogContent');
+  const btn         = document.getElementById('migrateBtn');
+
+  if (!mongoUri) { showToast('请输入 MongoDB URI', 'warning'); return; }
+  if (!confirm('确认从 MongoDB 迁移数据到 SQLite？操作幂等，但会覆盖 SQLite 中同 username 的现有数据。')) return;
+
+  btn.disabled = true;
+  logEl.classList.remove('d-none');
+  logContent.textContent = '正在连接，请稍候…\n';
+  showLoading();
+
+  try {
+    const res = await fetch(`${API_URL}/api/admin/db/migrate-mongo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mongoUri, mongoDbName }),
+    });
+    const result = await res.json();
+
+    logContent.textContent = (result.log || []).join('\n');
+
+    if (result.success) {
+      logContent.textContent += '\n\n✅ 全部完成';
+      showToast('迁移成功', 'success');
+      loadDbInfo();
+    } else {
+      logContent.textContent += `\n\n❌ 失败：${result.message}`;
+      showToast('迁移失败：' + result.message, 'danger');
+    }
+  } catch (e) {
+    logContent.textContent += `\n❌ 网络错误：${e.message}`;
+    showToast('迁移失败', 'danger');
+  }
+
+  btn.disabled = false;
+  hideLoading();
 }
 
 // HTML 转义

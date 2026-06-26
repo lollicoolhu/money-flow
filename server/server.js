@@ -40,7 +40,7 @@ app.options('*', (req, res) => {
   res.sendStatus(200);
 });
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
 
 app.get(['/health', '/api/health'], (_req, res) => {
   res.json({ service: 'MoneyFlow API Server', status: 'healthy', timestamp: new Date().toISOString() });
@@ -162,6 +162,160 @@ app.get('/api/admin/vaults', (_req, res) => {
 app.post('/api/admin/cleanup-duplicates', (_req, res) => {
   try { res.json({ success: true, ...db.cleanupDuplicates() }); }
   catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ─── 数据库管理 API ──────────────────────────────────────
+
+// 数据库信息
+app.get('/api/admin/db/info', (_req, res) => {
+  try {
+    const users  = db.allUsers();
+    const vaults = db.allVaults();
+    const dbPath = require('path').resolve(process.env.DB_PATH || './data/moneyflow.db');
+    let dbSize = null;
+    try { dbSize = require('fs').statSync(dbPath).size; } catch (_) {}
+    res.json({ dbPath, users: users.length, vaults: vaults.length, dbSize });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 导出整库为 JSON
+app.get('/api/admin/db/dump', (_req, res) => {
+  try {
+    const users  = db.allUsers();
+    const vaults = db.allVaults();
+    const dump = {
+      exportedAt: new Date().toISOString(),
+      stats: { users: users.length, vaults: vaults.length },
+      users,
+      vaults,
+    };
+    const filename = `moneyflow-dump-${new Date().toISOString().slice(0,10)}.json`;
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Type', 'application/json');
+    res.json(dump);
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 从 JSON 恢复（幂等 UPSERT）
+app.post('/api/admin/db/restore', (req, res) => {
+  try {
+    const { users = [], vaults = [] } = req.body;
+    if (!Array.isArray(users) || !Array.isArray(vaults)) {
+      return badRequest(res, 'users 和 vaults 必须是数组');
+    }
+    const upsertUser = db._db.prepare(`
+      INSERT INTO users (username, salt, data, created_at)
+      VALUES (@username, @salt, @data, @created_at)
+      ON CONFLICT(username) DO UPDATE SET
+        salt = excluded.salt, data = excluded.data,
+        created_at = COALESCE(users.created_at, excluded.created_at)
+    `);
+    const upsertVault = db._db.prepare(`
+      INSERT INTO vaults (username, chunk_id, iv, data, version, updated_at, created_at)
+      VALUES (@username, @chunk_id, @iv, @data, @version, @updated_at, @created_at)
+      ON CONFLICT(username, chunk_id) DO UPDATE SET
+        iv = excluded.iv, data = excluded.data,
+        version = excluded.version, updated_at = excluded.updated_at
+    `);
+    db._db.transaction(() => {
+      for (const u of users) {
+        const { username, salt, createdAt, ...extra } = u;
+        upsertUser.run({ username, salt: salt || '', data: JSON.stringify(extra), created_at: createdAt || new Date().toISOString() });
+      }
+      for (const v of vaults) {
+        upsertVault.run({
+          username: v.username, chunk_id: v.chunkId || 'default',
+          iv: v.iv || '', data: v.data || '',
+          version: typeof v.version === 'number' ? v.version : 0,
+          updated_at: v.updatedAt || null,
+          created_at: v.createdAt || new Date().toISOString(),
+        });
+      }
+    })();
+    const uc = db._db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
+    const vc = db._db.prepare('SELECT COUNT(*) AS n FROM vaults').get().n;
+    res.json({ success: true, message: `恢复完成：当前 ${uc} 用户 / ${vc} vault`, users: uc, vaults: vc });
+  } catch (e) { res.status(500).json({ success: false, message: e.message }); }
+});
+
+// 从 MongoDB 迁移（需要 mongodb devDependency）
+app.post('/api/admin/db/migrate-mongo', async (req, res) => {
+  const { mongoUri, mongoDbName = 'moneyflow_db' } = req.body;
+  if (!mongoUri) return badRequest(res, 'mongoUri is required');
+
+  let MongoClient;
+  try { MongoClient = require('mongodb').MongoClient; }
+  catch (_) {
+    return res.status(500).json({ success: false, message: 'mongodb 模块未安装。请在服务器运行 npm install mongodb --save-dev 后重试。' });
+  }
+
+  const log = [];
+  const client = new MongoClient(mongoUri);
+  try {
+    log.push('连接 MongoDB Atlas …');
+    await client.connect();
+    const mdb = client.db(mongoDbName);
+
+    // 读取 users
+    const mongoDocs = await mdb.collection('users').find({}).toArray();
+    log.push(`读取 users：${mongoDocs.length} 条`);
+
+    // 去重
+    const map = new Map();
+    for (const d of mongoDocs) {
+      const t = d.createdAt ? new Date(d.createdAt).getTime() : 0;
+      const ex = map.get(d.username);
+      if (!ex || (t > 0 && t < new Date(ex.createdAt || 0).getTime())) map.set(d.username, d);
+    }
+    const deduped = [...map.values()];
+    if (deduped.length < mongoDocs.length) log.push(`去重 ${mongoDocs.length - deduped.length} 条`);
+
+    const upsertUser = db._db.prepare(`
+      INSERT INTO users (username, salt, data, created_at)
+      VALUES (@username, @salt, @data, @created_at)
+      ON CONFLICT(username) DO UPDATE SET
+        salt = excluded.salt, data = excluded.data,
+        created_at = COALESCE(users.created_at, excluded.created_at)
+    `);
+    const upsertVault = db._db.prepare(`
+      INSERT INTO vaults (username, chunk_id, iv, data, version, updated_at, created_at)
+      VALUES (@username, 'default', @iv, @data, @version, @updated_at, @created_at)
+      ON CONFLICT(username, chunk_id) DO UPDATE SET
+        iv = excluded.iv, data = excluded.data,
+        version = excluded.version, updated_at = excluded.updated_at
+    `);
+
+    db._db.transaction(() => {
+      for (const d of deduped) {
+        const { username, salt, createdAt, _id, ...extra } = d;
+        upsertUser.run({ username, salt: salt || '', data: JSON.stringify(extra), created_at: (createdAt instanceof Date ? createdAt.toISOString() : createdAt) || new Date().toISOString() });
+      }
+    })();
+    log.push(`✅ users 写入完成：${db._db.prepare('SELECT COUNT(*) AS n FROM users').get().n} 条`);
+
+    // 读取 vaults
+    const mongoVaults = await mdb.collection('vaults').find({}).toArray();
+    log.push(`读取 vaults：${mongoVaults.length} 条`);
+    db._db.transaction(() => {
+      for (const v of mongoVaults) {
+        upsertVault.run({
+          username: v.username, iv: v.iv || '', data: v.data || '',
+          version: typeof v.version === 'number' ? v.version : 0,
+          updated_at: v.updatedAt instanceof Date ? v.updatedAt.toISOString() : (v.updatedAt || null),
+          created_at: v.createdAt instanceof Date ? v.createdAt.toISOString() : (v.createdAt || new Date().toISOString()),
+        });
+      }
+    })();
+    const vc = db._db.prepare('SELECT COUNT(*) AS n FROM vaults').get().n;
+    log.push(`✅ vaults 写入完成：${vc} 条`);
+    log.push('迁移成功！');
+    res.json({ success: true, log });
+  } catch (e) {
+    log.push(`❌ 错误：${e.message}`);
+    res.status(500).json({ success: false, log, message: e.message });
+  } finally {
+    await client.close().catch(() => {});
+  }
 });
 
 app.use('/admin', express.static('../admin'));
