@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "moneyflow-admin",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd server && DB_PATH=./data/moneyflow.db node server.js"],
+      "port": 2096
+    },
+    {
       "name": "moneyflow-web",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

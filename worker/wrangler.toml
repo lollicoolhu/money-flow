@@ -1,0 +1,24 @@
+name = "moneyflow-api"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# ── 静态资源：把 admin 面板挂在 Worker 根路径 / 上 ─────────────
+# admin/index.html → https://<worker>/
+# admin/app.js     → https://<worker>/app.js
+# /api/* 不是文件，会回落到下面的 Worker 脚本处理
+[assets]
+directory = "../admin"
+
+# ── D1 数据库绑定 ──────────────────────────────────────────────
+# 运行 `wrangler d1 create moneyflow` 后，把输出的 database_id 填到这里
+[[d1_databases]]
+binding = "DB"
+database_name = "moneyflow"
+database_id = "REPLACE_WITH_d1_create_OUTPUT"
+
+# ── 环境变量 ──────────────────────────────────────────────────
+[vars]
+# 管理员/注销口令 9527+HHMM 使用的时区偏移（分钟）。
+# Workers 运行在 UTC，浏览器按本地时间生成口令，需要对齐。
+# 中国（UTC+8）= 480。如果你的用户在别的时区，改这里。
+ADMIN_TZ_OFFSET_MINUTES = "480"

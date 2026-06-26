@@ -1,7 +1,9 @@
 // MoneyFlow 管理后台 JavaScript
 
 // 配置
-let API_URL = localStorage.getItem('apiUrl') || 'http://localhost:2096';
+// 默认同源（''）：admin 由 Worker / Express 同源伺服时，请求走相对路径 /api/...
+// 如需指向其他后端，在「系统设置」里填写完整地址。
+let API_URL = localStorage.getItem('apiUrl') || '';
 let isLoggedIn = false;
 
 // DOM 元素

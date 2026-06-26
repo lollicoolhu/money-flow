@@ -1,7 +1,24 @@
 # MoneyFlow 数据库迁移 + 同步重构方案
 
-> 状态：**待评审**　目标分支：`feature/v2.0-development`
+> 状态：阶段一已完成并转向 Cloudflare　目标分支：`feature/v2.0-development`
 > 解决两个真实问题：① 多端操作互相覆盖丢数据；② 整包同步写放大（改一笔传 1MB）。
+
+## ⚠️ 部署目标变更（2026-06）
+
+阶段一最初实现为 **VPS + Express + 本地 SQLite**，现已转向 **Cloudflare 全栈**：
+
+| 层 | 原方案 | 现方案 |
+|----|--------|--------|
+| 后端 API | Express.js | Cloudflare Workers（Hono）`worker/` |
+| 数据库 | 本地 SQLite 文件 | Cloudflare D1（托管 SQLite，SQL 表结构不变） |
+| Admin | Express 静态伺服 | Worker 同源静态资源（根路径 /） |
+| 前端 | — | Cloudflare Pages（flutter build web） |
+
+- 部署步骤见 [`worker/README.md`](../worker/README.md)。
+- `server/`（Express+SQLite）保留作自托管回退。
+- **阶段二（记录级同步）依然适用**：D1 同样支持 `records` 表与 `/sync` 接口，
+  下文 2.x 设计不变，只是落在 D1 上而非本地 SQLite。CAS 在 D1 上为 read-then-write
+  （无交互式事务），低并发可接受；记录级同步是消除竞争的最终解。
 
 ---
 

@@ -24,7 +24,8 @@
       "mcp__Claude_Preview__preview_start",
       "Bash(echo \"PID: $!\")",
       "Bash(lsof -ti:8095)",
-      "Bash(xargs kill -9)"
+      "Bash(xargs kill -9)",
+      "Bash(npm install *)"
     ]
   }
 }
