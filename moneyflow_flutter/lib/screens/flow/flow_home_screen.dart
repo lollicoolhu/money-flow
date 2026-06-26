@@ -77,19 +77,13 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1180),
-                child: Column(
-                  children: [
-                    _topBar(context, c, hPad),
-                    Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 110),
-                        child: IndexedStack(
-                          index: _index,
-                          children: _screens,
-                        ),
-                      ),
-                    ),
-                  ],
+                // 顶栏整条移除，内容直接占满高度（主题/隐私开关已在「更多」页）
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 110),
+                  child: IndexedStack(
+                    index: _index,
+                    children: _screens,
+                  ),
                 ),
               ),
             ),
@@ -107,69 +101,6 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
                 : Center(child: _dock(c, false)),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _topBar(BuildContext context, FlowColors c, double hPad) {
-    final provider = context.watch<AppProvider>();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 6),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [c.accent, c.accent2]),
-              borderRadius: BorderRadius.circular(11),
-              boxShadow: [
-                BoxShadow(
-                  color: c.accentGlow,
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.show_chart, size: 17, color: Colors.white),
-          ),
-          // 页面各自已有大标题，顶栏不再重复标题，仅保留品牌图标与操作按钮
-          const Spacer(),
-          _iconButton(
-            c,
-            child: Text(provider.hideAmounts ? '🙈' : '👁',
-                style: const TextStyle(fontSize: 15)),
-            highlight: provider.hideAmounts,
-            onTap: provider.toggleHideAmounts,
-          ),
-          const SizedBox(width: 8),
-          _iconButton(
-            c,
-            child: Text(c.isDark ? '☀️' : '🌙',
-                style: const TextStyle(fontSize: 15)),
-            onTap: () =>
-                provider.setBrightness(c.isDark ? 'light' : 'dark'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _iconButton(FlowColors c,
-      {required Widget child, bool highlight = false, VoidCallback? onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.surface2,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: highlight ? c.accent : c.border),
-        ),
-        child: child,
       ),
     );
   }
