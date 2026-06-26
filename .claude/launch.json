@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "moneyflow-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd moneyflow_flutter && flutter run -d web-server --web-port 8095 --web-hostname 127.0.0.1"
+      ],
+      "port": 8095
+    }
+  ]
+}

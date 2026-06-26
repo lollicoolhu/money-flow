@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/app_provider.dart';
 import 'screens/auth_screen.dart';
-import 'screens/home_screen.dart';
+import 'screens/flow/flow_home_screen.dart';
 import 'screens/pin_screen.dart';
 import 'services/pin_service.dart';
-import 'theme/app_theme.dart';
+import 'theme/flow_theme.dart';
 
 void main() {
   runApp(const MyApp());
@@ -20,20 +20,10 @@ class MyApp extends StatelessWidget {
       create: (_) => AppProvider(),
       child: Consumer<AppProvider>(
         builder: (context, provider, _) {
-          ThemeData lightTheme;
-          ThemeData darkTheme;
+          // Flow redesign is now the default UI for the whole app.
+          final ThemeData lightTheme = FlowTheme.light();
+          final ThemeData darkTheme = FlowTheme.dark();
           ThemeMode themeMode;
-
-          if (provider.appThemeMode == 'premium') {
-            lightTheme = AppTheme.premiumLedger();
-            darkTheme = AppTheme.premiumLedger();
-          } else if (provider.appThemeMode == 'airbnb') {
-            lightTheme = AppTheme.airbnbLight();
-            darkTheme = AppTheme.airbnbDark();
-          } else {
-            lightTheme = AppTheme.light();
-            darkTheme = AppTheme.dark();
-          }
 
           switch (provider.appBrightness) {
             case 'light':
@@ -95,7 +85,7 @@ class _SplashScreenState extends State<SplashScreen> {
               mode: PinScreenMode.verify,
               onSuccess: () {
                 Navigator.of(ctx).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const HomeScreen()),
+                  MaterialPageRoute(builder: (_) => const FlowHomeScreen()),
                 );
               },
             ),
@@ -104,7 +94,7 @@ class _SplashScreenState extends State<SplashScreen> {
       } else {
         // 不需要 PIN，直接进入主页
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
+          MaterialPageRoute(builder: (_) => const FlowHomeScreen()),
         );
       }
     } else {
@@ -118,7 +108,6 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,

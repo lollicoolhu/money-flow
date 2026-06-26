@@ -5,7 +5,7 @@ import '../services/database_service.dart';
 import '../services/encryption_service.dart';
 import '../models/user.dart';
 import '../theme/app_theme.dart';
-import 'home_screen.dart';
+import 'flow/flow_home_screen.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
@@ -90,7 +90,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
         if (mounted) {
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
+            MaterialPageRoute(builder: (_) => const FlowHomeScreen()),
           );
         }
         return;
@@ -120,7 +120,7 @@ class _AuthScreenState extends State<AuthScreen> {
         // 登录成功，导航到主页
         if (mounted) {
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
+            MaterialPageRoute(builder: (_) => const FlowHomeScreen()),
           );
         }
       } else {
@@ -139,7 +139,7 @@ class _AuthScreenState extends State<AuthScreen> {
         // 注册成功，导航到主页
         if (mounted) {
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
+            MaterialPageRoute(builder: (_) => const FlowHomeScreen()),
           );
         }
       }

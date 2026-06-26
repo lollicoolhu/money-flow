@@ -11,7 +11,20 @@
       "mcp__stitch__list_design_systems",
       "mcp__stitch__list_projects",
       "Bash(/Users/hutianhang/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7/skills/brainstorming/scripts/start-server.sh *)",
-      "Bash(flutter pub *)"
+      "Bash(flutter pub *)",
+      "Bash(find . -iname \"*.dc.html\" -o -iname \"*MoneyFlow*Flow*\" 2>/dev/null | grep -v node_modules | head -20; echo \"---downloads---\"; ls -la ~/Downloads 2>/dev/null | grep -i -E \"moneyflow|\\\\.dc\\\\.html\" | head)",
+      "Bash(rm -rf \"项目功能界面重设-handoff\")",
+      "Bash(unzip -o \"项目功能界面重设-handoff.zip\" -d \"项目功能界面重设-handoff\")",
+      "Bash(echo \"EXIT=$?\")",
+      "Read(//Users/hutianhang/.claude/projects/-Users-hutianhang-workspace-code-ai-moneyflow/memory/**)",
+      "Bash(cat MEMORY.md)",
+      "Bash(flutter devices *)",
+      "Bash(kill %1)",
+      "Bash(pkill -f \"flutter run\")",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(echo \"PID: $!\")",
+      "Bash(lsof -ti:8095)",
+      "Bash(xargs kill -9)"
     ]
   }
 }
