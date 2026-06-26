@@ -858,48 +858,6 @@ async function restoreFromJson() {
   hideLoading();
 }
 
-// 执行 MongoDB 迁移
-async function runMongoMigration() {
-  const mongoUri    = document.getElementById('mongoUri').value.trim();
-  const mongoDbName = document.getElementById('mongoDbName').value.trim() || 'moneyflow_db';
-  const logEl       = document.getElementById('migrateLog');
-  const logContent  = document.getElementById('migrateLogContent');
-  const btn         = document.getElementById('migrateBtn');
-
-  if (!mongoUri) { showToast('请输入 MongoDB URI', 'warning'); return; }
-  if (!confirm('确认从 MongoDB 迁移数据到 SQLite？操作幂等，但会覆盖 SQLite 中同 username 的现有数据。')) return;
-
-  btn.disabled = true;
-  logEl.classList.remove('d-none');
-  logContent.textContent = '正在连接，请稍候…\n';
-  showLoading();
-
-  try {
-    const res = await fetch(`${API_URL}/api/admin/db/migrate-mongo`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mongoUri, mongoDbName }),
-    });
-    const result = await res.json();
-
-    logContent.textContent = (result.log || []).join('\n');
-
-    if (result.success) {
-      logContent.textContent += '\n\n✅ 全部完成';
-      showToast('迁移成功', 'success');
-      loadDbInfo();
-    } else {
-      logContent.textContent += `\n\n❌ 失败：${result.message}`;
-      showToast('迁移失败：' + result.message, 'danger');
-    }
-  } catch (e) {
-    logContent.textContent += `\n❌ 网络错误：${e.message}`;
-    showToast('迁移失败', 'danger');
-  }
-
-  btn.disabled = false;
-  hideLoading();
-}
 
 // HTML 转义
 function escapeHtml(text) {

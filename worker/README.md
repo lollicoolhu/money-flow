@@ -30,6 +30,10 @@ npx wrangler d1 execute moneyflow --remote --file=./schema.sql
 ```
 
 ### 4. 导入现有数据（从本地 SQLite）
+
+两种方式任选其一：
+
+**方式 A — 命令行（一步到位）**
 ```bash
 # 在 server/ 下，把 SQLite 数据导出为 D1 SQL（默认输出到 worker/migrations/d1-data.sql）
 cd ../server && node scripts/export-to-d1.js
@@ -38,6 +42,12 @@ cd ../server && node scripts/export-to-d1.js
 cd ../worker && npx wrangler d1 execute moneyflow --remote --file=./migrations/d1-data.sql
 ```
 > 该 SQL 使用 `ON CONFLICT UPSERT`，幂等，可重复导入。
+
+**方式 B — Admin 面板 GUI（无需命令行）**
+1. 本地起服务读现有 SQLite：`cd ../server && npm start`，打开 `http://localhost:2096/` → 数据库管理 → **导出 JSON 备份**
+2. 打开已部署的云端 admin（`https://<worker>/`）→ 数据库管理 → **从备份恢复**，上传刚下载的 JSON
+
+> 此后日常备份/迁移都走「导出 JSON → 恢复 JSON」，不再涉及任何外部数据库。
 
 ### 5. 部署 Worker
 ```bash
@@ -98,7 +108,7 @@ npx wrangler d1 export moneyflow --remote --output=backup.sql
 
 - **注销/管理口令时区**：口令 `9527+HHMM` 按浏览器本地时间生成，而 Workers 运行在 UTC。
   `wrangler.toml` 的 `ADMIN_TZ_OFFSET_MINUTES`（默认 `480` = UTC+8）用于对齐，按需修改。
-- **MongoDB 迁移**：Workers 无法直连 MongoDB。Admin 的「MongoDB 迁移」按钮在云端返回 501。
-  迁移路径为：本地 `server/scripts/migrate-from-mongo.js`（Atlas→SQLite）→「导出 JSON」→ Admin「从备份恢复」导入 D1。
+- **数据流转统一为「导出 / 导入」**：不再依赖任何外部数据库迁移。日常备份与跨环境搬运
+  都走 Admin 的「导出 JSON → 从备份恢复」，或命令行 `export-to-d1.js` + `wrangler d1 execute`。
 - **D1 免费额度**：读 500 万/天、写 10 万/天、存储 5 GB，个人使用绰绰有余。
 - 原 `server/`（Express + SQLite）保留作自托管回退；确认 Cloudflare 稳定后可删除。

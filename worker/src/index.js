@@ -168,13 +168,6 @@ app.post('/api/admin/db/restore', async (c) => {
   return c.json({ success: true, message: `恢复完成：当前 ${uc} 用户 / ${vc} vault`, users: uc, vaults: vc });
 });
 
-// Workers 无法直连 MongoDB —— 引导用户走「本地迁移 SQLite → 导出 JSON → 这里 restore」
-app.post('/api/admin/db/migrate-mongo', (c) =>
-  c.json({
-    success: false,
-    message: 'Cloudflare Workers 无法直连 MongoDB。请在本地用 server/scripts/migrate-from-mongo.js 迁移到 SQLite，再「导出 JSON」并用「从备份恢复」导入 D1。',
-  }, 501));
-
 // 其余路径交给静态资源（admin 面板）；到这里说明既非 /api 也无对应资源
 app.all('/api/*', (c) => c.json({ success: false, message: 'Not found' }, 404));
 

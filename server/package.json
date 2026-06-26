@@ -8,9 +8,9 @@
     "https": "node server-https.js",
     "dev": "nodemon server.js",
     "dev-https": "nodemon server-https.js",
-    "migrate": "node scripts/migrate-from-mongo.js",
     "dump": "node scripts/dump-sqlite.js",
-    "restore": "node scripts/restore-json.js"
+    "restore": "node scripts/restore-json.js",
+    "export-d1": "node scripts/export-to-d1.js"
   },
   "keywords": [
     "moneyflow",
@@ -26,7 +26,6 @@
     "express": "^4.18.2"
   },
   "devDependencies": {
-    "mongodb": "^7.4.0",
     "nodemon": "^3.0.2"
   }
 }
