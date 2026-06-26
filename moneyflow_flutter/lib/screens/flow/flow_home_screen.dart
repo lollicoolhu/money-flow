@@ -20,8 +20,30 @@ class FlowHomeScreen extends StatefulWidget {
   State<FlowHomeScreen> createState() => _FlowHomeScreenState();
 }
 
-class _FlowHomeScreenState extends State<FlowHomeScreen> {
+class _FlowHomeScreenState extends State<FlowHomeScreen>
+    with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // 前台恢复时增量拉取
+      final provider = context.read<AppProvider>();
+      provider.syncData();
+    }
+  }
 
   static const _screens = [
     FlowDashboardScreen(),

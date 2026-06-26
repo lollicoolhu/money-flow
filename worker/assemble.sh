@@ -23,6 +23,22 @@ cp -R "$FLUTTER_WEB/." public/
 # Admin → /cfg
 cp "$ADMIN/index.html" "$ADMIN/app.js" public/cfg/
 
+# ── 禁用 service worker 注册 ──────────────────────────────────
+# Flutter 默认在 flutter_bootstrap.js 里注册 SW，会长期缓存旧版 main.dart.js，
+# 导致发版后老用户看到旧代码/旧图标。去掉 serviceWorkerSettings 即不再注册。
+# 配合 web/index.html 里的自愈脚本（注销历史 SW），彻底解决缓存问题。
+if [ -f public/flutter_bootstrap.js ]; then
+  python3 - <<'PY'
+import re
+p = 'public/flutter_bootstrap.js'
+s = open(p).read()
+s = re.sub(r'_flutter\.loader\.load\(\{.*?\}\);',
+           '_flutter.loader.load({});', s, flags=re.DOTALL)
+open(p, 'w').write(s)
+print('  service worker 注册已移除')
+PY
+fi
+
 # 清理无用文件
 find public -name '.DS_Store' -delete 2>/dev/null || true
 

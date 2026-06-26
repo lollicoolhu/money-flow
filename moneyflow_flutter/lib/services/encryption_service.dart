@@ -56,6 +56,18 @@ class EncryptionService {
     }
   }
 
+  /// 单条记录加密（encryptRecord 与 encrypt 语义完全一致，是便捷别名）
+  static Future<Map<String, String>> encryptRecord(
+      Map<String, dynamic> data, String keyHex) async {
+    return encrypt(data, keyHex);
+  }
+
+  /// 单条记录解密（decryptRecord 与 decrypt 语义完全一致，是便捷别名）
+  static Future<Map<String, dynamic>> decryptRecord(
+      Map<String, String> encrypted, String keyHex) async {
+    return decrypt(encrypted, keyHex);
+  }
+
   /// 将 Hex 字符串转换为字节数组
   static Uint8List _hexToBytes(String hex) {
     final result = Uint8List(hex.length ~/ 2);

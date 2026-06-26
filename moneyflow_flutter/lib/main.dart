@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'providers/app_provider.dart';
 import 'screens/auth_screen.dart';
 import 'screens/flow/flow_home_screen.dart';
@@ -7,7 +8,22 @@ import 'screens/pin_screen.dart';
 import 'services/pin_service.dart';
 import 'theme/flow_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // 预加载界面字体，减少首屏「框框」（字体未就绪时的缺字现象）。
+  // 设 3 秒超时兜底，慢网络下也不会卡在 loading。
+  try {
+    await GoogleFonts.pendingFonts([
+      GoogleFonts.manrope(),
+      GoogleFonts.manrope(fontWeight: FontWeight.w700),
+      GoogleFonts.spaceGrotesk(),
+      GoogleFonts.spaceGrotesk(fontWeight: FontWeight.w700),
+    ]).timeout(const Duration(seconds: 3));
+  } catch (_) {
+    // 超时或失败不阻塞启动，字体会在运行时继续加载
+  }
+
   runApp(const MyApp());
 }
 

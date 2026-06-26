@@ -1,88 +1,166 @@
 // MoneyFlow 管理后台 JavaScript
 
-// 配置
-// 默认同源（''）：admin 由 Worker / Express 同源伺服时，请求走相对路径 /api/...
-// 如需指向其他后端，在「系统设置」里填写完整地址。
 let API_URL = localStorage.getItem('apiUrl') || '';
-let isLoggedIn = false;
+let adminToken = localStorage.getItem('adminToken') || '';
 
 // DOM 元素
-const loginPage = document.getElementById('loginPage');
-const mainApp = document.getElementById('mainApp');
+const loginPage   = document.getElementById('loginPage');
+const mainApp     = document.getElementById('mainApp');
 const loadingSpinner = document.getElementById('loadingSpinner');
 
-// 初始化
+// ── 初始化 ────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  // 检查登录状态
-  const sessionExpiry = localStorage.getItem('adminSessionExpiry');
-  if (sessionExpiry && new Date().getTime() < parseInt(sessionExpiry)) {
-    showMainApp();
-  }
-  
-  // 绑定事件
-  bindEvents();
-  
-  // 加载设置
+  // 清除旧版密码登录的 session（兼容升级）
+  localStorage.removeItem('adminSessionExpiry');
   document.getElementById('apiUrl').value = API_URL;
+  bindEvents();
+  checkTOTPStatus();
 });
 
-// 绑定事件
 function bindEvents() {
-  // 登录表单
-  document.getElementById('loginForm').addEventListener('submit', handleLogin);
-  
-  // 退出登录
   document.getElementById('logoutBtn').addEventListener('click', handleLogout);
-  
-  // 导航切换
   document.querySelectorAll('.sidebar-nav .nav-link[data-page]').forEach(link => {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      switchPage(link.dataset.page);
-    });
+    link.addEventListener('click', (e) => { e.preventDefault(); switchPage(link.dataset.page); });
   });
-  
-  // 用户搜索
-  document.getElementById('userSearch').addEventListener('input', (e) => {
-    filterUsers(e.target.value);
-  });
+  document.getElementById('userSearch').addEventListener('input', (e) => filterUsers(e.target.value));
+  document.getElementById('loginForm').addEventListener('submit', handleTOTPLogin);
+  document.getElementById('setupConfirmForm').addEventListener('submit', handleSetupConfirm);
 }
 
-// 登录处理
-async function handleLogin(e) {
-  e.preventDefault();
-  const password = document.getElementById('adminPassword').value;
-  
-  // 验证密码格式: 9527 + HHMM
-  const now = new Date();
-  const hours = now.getHours().toString().padStart(2, '0');
-  const minutes = now.getMinutes().toString().padStart(2, '0');
-  const expectedPwd = `9527${hours}${minutes}`;
-  
-  if (password === expectedPwd) {
-    // 设置 session 有效期 1 小时
-    localStorage.setItem('adminSessionExpiry', new Date().getTime() + 3600000);
-    showMainApp();
-    showToast('登录成功', 'success');
-  } else {
-    showToast('密码错误', 'danger');
+// ── TOTP 登录流程 ─────────────────────────────────────────────
+
+/** 启动时检测 TOTP 是否已配置 */
+async function checkTOTPStatus() {
+  try {
+    const res = await fetch(`${API_URL}/api/admin/totp/status`);
+    const data = await res.json();
+    if (data.configured) {
+      showLoginScreen();
+    } else {
+      await initTOTPSetup();
+    }
+  } catch {
+    showLoginScreen(); // 网络错误也先显示登录
   }
 }
 
-// 退出登录
+/** 首次 Setup：请求生成密钥并显示二维码 */
+async function initTOTPSetup() {
+  const res = await fetch(`${API_URL}/api/admin/totp/init`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  const data = await res.json();
+  if (!data.success) { showToast(data.message, 'danger'); return; }
+
+  document.getElementById('totpSecretDisplay').textContent = data.secret;
+
+  // 生成二维码（qrcodejs）
+  const container = document.getElementById('qrCanvas');
+  container.innerHTML = '';
+  new QRCode(container, {
+    text: data.otpauth,
+    width: 200,
+    height: 200,
+    colorDark: '#000000',
+    colorLight: '#ffffff',
+  });
+
+  showScreen('screenSetup');
+}
+
+function showScreen(id) {
+  ['screenChecking', 'screenSetup', 'screenLogin'].forEach(s => {
+    document.getElementById(s).style.display = s === id ? 'block' : 'none';
+  });
+}
+
+function showLoginScreen()  { showScreen('screenLogin'); }
+function showSetupQR()      { document.getElementById('setupStep1').style.display = 'block'; document.getElementById('setupStep2').style.display = 'none'; }
+function showSetupConfirm() { document.getElementById('setupStep1').style.display = 'none'; document.getElementById('setupStep2').style.display = 'block'; document.getElementById('setupCode').focus(); }
+
+/** 确认 Setup：验证第一个 TOTP 码 */
+async function handleSetupConfirm(e) {
+  e.preventDefault();
+  const code = document.getElementById('setupCode').value.trim();
+  showLoading();
+  try {
+    const res = await fetch(`${API_URL}/api/admin/totp/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('两步验证配置完成！请重新登录', 'success');
+      document.getElementById('setupCode').value = '';
+      showLoginScreen();
+    } else {
+      showToast(data.message || '验证码错误', 'danger');
+      document.getElementById('setupCode').value = '';
+      document.getElementById('setupCode').focus();
+    }
+  } catch (err) {
+    showToast('请求失败: ' + err.message, 'danger');
+  }
+  hideLoading();
+}
+
+/** 正常登录：提交 TOTP 码 */
+async function handleTOTPLogin(e) {
+  e.preventDefault();
+  const code = document.getElementById('totpCode').value.trim();
+  showLoading();
+  try {
+    const res = await fetch(`${API_URL}/api/admin/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const data = await res.json();
+    if (data.success && data.token) {
+      adminToken = data.token;
+      localStorage.setItem('adminToken', adminToken);
+      document.getElementById('totpCode').value = '';
+      showMainApp();
+      showToast('登录成功', 'success');
+    } else {
+      showToast(data.message || '验证码错误', 'danger');
+      document.getElementById('totpCode').value = '';
+      document.getElementById('totpCode').focus();
+    }
+  } catch (err) {
+    showToast('请求失败: ' + err.message, 'danger');
+  }
+  hideLoading();
+}
+
 function handleLogout(e) {
   e.preventDefault();
-  localStorage.removeItem('adminSessionExpiry');
-  isLoggedIn = false;
+  adminToken = '';
+  localStorage.removeItem('adminToken');
   mainApp.style.display = 'none';
   loginPage.style.display = 'flex';
-  document.getElementById('adminPassword').value = '';
+  showLoginScreen();
   showToast('已退出登录', 'info');
 }
 
-// 显示主界面
+async function resetTOTP() {
+  if (!confirm('重置后需要重新扫码绑定，确认继续？')) return;
+  showLoading();
+  try {
+    const res = await fetchAPI('/api/admin/totp/reset', 'POST');
+    if (res.success) {
+      showToast('TOTP 已重置', 'success');
+      handleLogout({ preventDefault: () => {} });
+      await initTOTPSetup();
+    } else {
+      showToast(res.message, 'danger');
+    }
+  } catch (err) {
+    showToast('重置失败: ' + err.message, 'danger');
+  }
+  hideLoading();
+}
+
 function showMainApp() {
-  isLoggedIn = true;
   loginPage.style.display = 'none';
   mainApp.style.display = 'block';
   loadStats();
@@ -116,18 +194,33 @@ function switchPage(page) {
 async function loadStats() {
   showLoading();
   try {
-    const [users, vaults] = await Promise.all([
+    const [users, vaults, records] = await Promise.all([
       fetchAPI('/api/admin/users'),
-      fetchAPI('/api/admin/vaults')
+      fetchAPI('/api/admin/vaults'),
+      fetchAPI('/api/admin/records'),
     ]);
-    
+
+    // 已迁移用户（有 records 的用户名集合）
+    const migratedUsernames = new Set(records.map(r => r.username));
+
     document.getElementById('totalUsers').textContent = users.length;
     document.getElementById('totalVaults').textContent = vaults.length;
     document.getElementById('activeUsers').textContent = vaults.filter(v => v.data).length;
-    
+
+    // 新增：迁移状态卡片（若元素存在则更新）
+    const migratedEl = document.getElementById('totalMigrated');
+    if (migratedEl) {
+      migratedEl.textContent = migratedUsernames.size + ' / ' + users.length;
+    }
+    const totalRecordsEl = document.getElementById('totalRecords');
+    if (totalRecordsEl) {
+      const total = records.reduce((s, r) => s + (r.total || 0), 0);
+      totalRecordsEl.textContent = total;
+    }
+
     // 最近用户
     const recentUsers = users.slice(-5).reverse();
-    renderRecentUsers(recentUsers, vaults);
+    renderRecentUsers(recentUsers, vaults, migratedUsernames);
   } catch (error) {
     showToast('加载统计数据失败: ' + error.message, 'danger');
   }
@@ -135,18 +228,19 @@ async function loadStats() {
 }
 
 // 渲染最近用户
-function renderRecentUsers(users, vaults) {
+function renderRecentUsers(users, vaults, migratedUsernames = new Set()) {
   const tbody = document.getElementById('recentUsersTable');
   if (users.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-muted">暂无用户</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-muted">暂无用户</td></tr>';
     return;
   }
-  
+
   tbody.innerHTML = users.map(user => {
     const hasVault = vaults.some(v => v.username === user.username);
+    const isMigrated = migratedUsernames.has(user.username);
     const initial = user.username.charAt(0).toUpperCase();
     const createdAt = user.createdAt ? new Date(user.createdAt).toLocaleString('zh-CN') : '-';
-    
+
     return `
       <tr>
         <td>
@@ -161,6 +255,11 @@ function renderRecentUsers(users, vaults) {
             ${hasVault ? '有数据' : '无数据'}
           </span>
         </td>
+        <td>
+          <span class="badge-status ${isMigrated ? 'badge-active' : 'badge-inactive'}">
+            ${isMigrated ? '✅ 已迁移' : '⏳ 未迁移'}
+          </span>
+        </td>
       </tr>
     `;
   }).join('');
@@ -169,14 +268,16 @@ function renderRecentUsers(users, vaults) {
 // 用户数据缓存
 let allUsers = [];
 let allVaults = [];
+let allRecordStats = [];
 
 // 加载用户列表
 async function loadUsers() {
   showLoading();
   try {
-    [allUsers, allVaults] = await Promise.all([
+    [allUsers, allVaults, allRecordStats] = await Promise.all([
       fetchAPI('/api/admin/users'),
-      fetchAPI('/api/admin/vaults')
+      fetchAPI('/api/admin/vaults'),
+      fetchAPI('/api/admin/records'),
     ]);
     renderUsers(allUsers);
   } catch (error) {
@@ -189,16 +290,18 @@ async function loadUsers() {
 function renderUsers(users) {
   const tbody = document.getElementById('usersTable');
   if (users.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-muted">暂无用户</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">暂无用户</td></tr>';
     return;
   }
-  
+
   tbody.innerHTML = users.map(user => {
     const vault = allVaults.find(v => v.username === user.username);
     const hasData = vault && vault.data;
+    const recStat = allRecordStats.find(r => r.username === user.username);
+    const isMigrated = !!recStat;
     const initial = user.username.charAt(0).toUpperCase();
     const createdAt = user.createdAt ? new Date(user.createdAt).toLocaleString('zh-CN') : '-';
-    
+
     return `
       <tr>
         <td>
@@ -211,6 +314,11 @@ function renderUsers(users) {
         <td>
           <span class="badge-status ${hasData ? 'badge-active' : 'badge-inactive'}">
             ${hasData ? '有数据' : '无数据'}
+          </span>
+        </td>
+        <td>
+          <span class="badge-status ${isMigrated ? 'badge-active' : 'badge-inactive'}" title="${isMigrated ? `共 ${recStat.total} 条 (账户:${recStat.accounts} 交易:${recStat.transactions}) cursor:${recStat.cursor}` : '尚未登录新版本'}">
+            ${isMigrated ? `✅ ${recStat.total} 条` : '⏳ 未迁移'}
           </span>
         </td>
         <td>
@@ -240,40 +348,155 @@ async function viewUser(username) {
   try {
     const user = allUsers.find(u => u.username === username);
     const vault = allVaults.find(v => v.username === username);
-    
-    let vaultInfo = '无数据';
+    const recStat = allRecordStats.find(r => r.username === username);
+
+    // ── 旧 Vault（折叠，次要）──────────────────────────────────
+    let vaultInfo = '<p class="text-muted mb-0">无数据</p>';
     if (vault && vault.data) {
-      // 尝试解析数据大小
       const dataSize = JSON.stringify(vault).length;
       vaultInfo = `
         <p><strong>数据大小:</strong> ${formatBytes(dataSize)}</p>
         <p><strong>最后更新:</strong> ${vault.updatedAt ? new Date(vault.updatedAt).toLocaleString('zh-CN') : '-'}</p>
-        <details class="mt-3">
-          <summary class="text-muted" style="cursor: pointer;">查看原始数据</summary>
-          <pre class="bg-light p-3 mt-2" style="max-height: 300px; overflow: auto; font-size: 12px;">${JSON.stringify(vault, null, 2)}</pre>
+        <details>
+          <summary class="text-muted small" style="cursor:pointer;">查看原始 Vault JSON</summary>
+          <pre class="bg-light p-2 mt-2 rounded" style="max-height:200px;overflow:auto;font-size:11px;">${escapeHtml(JSON.stringify(vault, null, 2))}</pre>
         </details>
       `;
     }
-    
+
+    // ── 阶段二 Records ─────────────────────────────────────────
+    let recordsInfo = '<p class="text-muted">⏳ 尚未迁移（用户未登录新版本）</p>';
+    if (recStat) {
+      // 拉取该用户的所有 records 明细
+      let recordsDetailHtml = '';
+      try {
+        const recs = await fetchAPI(`/api/admin/records/${encodeURIComponent(username)}`);
+        if (recs && recs.length > 0) {
+          const accounts     = recs.filter(r => r.type === 'account'     && !r.deleted);
+          const transactions = recs.filter(r => r.type === 'transaction' && !r.deleted);
+          const meta         = recs.filter(r => r.type === 'meta'        && !r.deleted);
+          const deleted      = recs.filter(r => r.deleted);
+
+          recordsDetailHtml = `
+            <details class="mt-2" open>
+              <summary style="cursor:pointer;font-weight:600;">📊 Records 明细</summary>
+              <div class="mt-2">
+                <ul class="nav nav-tabs nav-sm mb-2" id="recTabs-${username}" role="tablist">
+                  <li class="nav-item"><button class="nav-link active py-1 px-2 small" data-bs-toggle="tab" data-bs-target="#rt-accounts-${username}">账户 (${accounts.length})</button></li>
+                  <li class="nav-item"><button class="nav-link py-1 px-2 small"         data-bs-toggle="tab" data-bs-target="#rt-txs-${username}">交易 (${transactions.length})</button></li>
+                  <li class="nav-item"><button class="nav-link py-1 px-2 small"         data-bs-toggle="tab" data-bs-target="#rt-meta-${username}">Meta (${meta.length})</button></li>
+                  <li class="nav-item"><button class="nav-link py-1 px-2 small"         data-bs-toggle="tab" data-bs-target="#rt-deleted-${username}">墓碑 (${deleted.length})</button></li>
+                  <li class="nav-item"><button class="nav-link py-1 px-2 small"         data-bs-toggle="tab" data-bs-target="#rt-raw-${username}">原始 JSON</button></li>
+                </ul>
+                <div class="tab-content">
+                  <div class="tab-pane fade show active" id="rt-accounts-${username}">
+                    ${renderRecordRows(accounts, 'account')}
+                  </div>
+                  <div class="tab-pane fade" id="rt-txs-${username}">
+                    ${renderRecordRows(transactions, 'transaction')}
+                  </div>
+                  <div class="tab-pane fade" id="rt-meta-${username}">
+                    ${renderRecordRows(meta, 'meta')}
+                  </div>
+                  <div class="tab-pane fade" id="rt-deleted-${username}">
+                    ${renderRecordRows(deleted, 'tombstone')}
+                  </div>
+                  <div class="tab-pane fade" id="rt-raw-${username}">
+                    <pre class="bg-light p-2 rounded" style="max-height:300px;overflow:auto;font-size:11px;">${escapeHtml(JSON.stringify(recs, null, 2))}</pre>
+                  </div>
+                </div>
+              </div>
+            </details>
+          `;
+        }
+      } catch (_) { /* 接口未就绪时静默 */ }
+
+      recordsInfo = `
+        <p><strong>迁移状态:</strong> <span class="text-success">✅ 已迁移</span></p>
+        <p class="mb-1">
+          <strong>总计:</strong> ${recStat.total} 条
+          &nbsp;|&nbsp; 账户: ${recStat.accounts}
+          &nbsp;|&nbsp; 交易: ${recStat.transactions}
+          &nbsp;|&nbsp; 墓碑: ${recStat.deleted}
+        </p>
+        <p><strong>游标 (last_seq):</strong> ${recStat.cursor}
+          &nbsp;&nbsp;<strong>最后同步:</strong> ${recStat.last_updated ? new Date(recStat.last_updated).toLocaleString('zh-CN') : '-'}
+        </p>
+        ${recordsDetailHtml}
+      `;
+    }
+
     document.getElementById('userDetailContent').innerHTML = `
-      <div class="row">
-        <div class="col-md-6">
-          <h6 class="text-muted mb-3">用户信息</h6>
-          <p><strong>用户名:</strong> ${user.username}</p>
-          <p><strong>注册时间:</strong> ${user.createdAt ? new Date(user.createdAt).toLocaleString('zh-CN') : '-'}</p>
-        </div>
-        <div class="col-md-6">
-          <h6 class="text-muted mb-3">数据信息</h6>
-          ${vaultInfo}
+      <!-- 用户信息 -->
+      <div class="detail-section">
+        <div class="detail-section-title"><i class="bi bi-person-circle me-2"></i>用户信息</div>
+        <div class="d-flex gap-4">
+          <p class="mb-0"><span class="text-muted small">用户名</span><br><strong>${escapeHtml(user.username)}</strong></p>
+          <p class="mb-0"><span class="text-muted small">注册时间</span><br><span>${user.createdAt ? new Date(user.createdAt).toLocaleString('zh-CN') : '-'}</span></p>
         </div>
       </div>
+
+      <!-- Records 阶段二 -->
+      <div class="detail-section">
+        <div class="detail-section-title">
+          <i class="bi bi-database-check me-2 text-success"></i>Records
+          <span class="badge bg-success ms-1" style="font-size:10px;vertical-align:middle;">阶段二</span>
+        </div>
+        ${recordsInfo}
+      </div>
+
+      <!-- 旧 Vault -->
+      <div class="detail-section detail-section-muted">
+        <details>
+          <summary class="detail-section-title" style="cursor:pointer;list-style:none;display:flex;align-items:center;">
+            <i class="bi bi-archive me-2 text-secondary"></i>
+            <span class="text-secondary">旧 Vault</span>
+            <span class="badge bg-secondary ms-2" style="font-size:10px;vertical-align:middle;">已弃用</span>
+            <i class="bi bi-chevron-down ms-auto text-muted" style="font-size:12px;"></i>
+          </summary>
+          <div class="mt-3">${vaultInfo}</div>
+        </details>
+      </div>
     `;
-    
+
     new bootstrap.Modal(document.getElementById('userDetailModal')).show();
   } catch (error) {
     showToast('加载用户详情失败: ' + error.message, 'danger');
   }
   hideLoading();
+}
+
+/** 渲染 records 行列表 */
+function renderRecordRows(recs, kind) {
+  if (!recs.length) return '<p class="text-muted small py-2 mb-0">无数据</p>';
+  return `
+    <div class="table-responsive" style="max-height:220px;overflow:auto;">
+      <table class="table table-sm table-hover mb-0" style="font-size:12px;">
+        <thead><tr>
+          <th>record_id</th>
+          ${kind === 'tombstone' ? '<th>type</th>' : ''}
+          <th>version</th><th>seq</th>
+          <th>密文</th>
+          <th>更新时间</th>
+        </tr></thead>
+        <tbody>
+          ${recs.map(r => `
+            <tr class="${r.deleted ? 'text-muted' : ''}">
+              <td><code style="font-size:11px;">${escapeHtml(r.record_id)}</code></td>
+              ${kind === 'tombstone' ? `<td>${escapeHtml(r.type)}</td>` : ''}
+              <td>${r.version}</td>
+              <td>${r.seq}</td>
+              <td>${r.iv && r.data
+                ? `<span class="text-success" title="iv: ${escapeHtml(r.iv?.slice(0,12))}…">✅ ${formatBytes((r.data?.length || 0))}</span>`
+                : '<span class="text-muted">—</span>'
+              }</td>
+              <td>${r.updated_at ? new Date(r.updated_at).toLocaleString('zh-CN') : '-'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 // 确认删除
@@ -298,7 +521,7 @@ document.getElementById('confirmDeleteBtn').addEventListener('click', async () =
     
     const response = await fetch(`${API_URL}/api/auth/delete`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
       body: JSON.stringify({ username: deleteTargetUsername, pwd })
     });
     
@@ -346,19 +569,34 @@ async function cleanupDuplicates() {
 // 保存设置
 function saveSettings() {
   const apiUrl = document.getElementById('apiUrl').value.trim();
-  if (apiUrl) {
+  if (apiUrl !== undefined) {
     API_URL = apiUrl;
     localStorage.setItem('apiUrl', apiUrl);
     showToast('设置已保存', 'success');
   }
 }
 
-// API 请求封装
-async function fetchAPI(endpoint) {
-  const response = await fetch(`${API_URL}${endpoint}`);
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+// ── API 请求封装（带 Bearer Token + 401 自动跳回登录）────────
+
+async function fetchAPI(endpoint, method = 'GET', body = undefined) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (adminToken) headers['Authorization'] = `Bearer ${adminToken}`;
+
+  const opts = { method, headers };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+
+  const response = await fetch(`${API_URL}${endpoint}`, opts);
+
+  if (response.status === 401) {
+    adminToken = '';
+    localStorage.removeItem('adminToken');
+    mainApp.style.display = 'none';
+    loginPage.style.display = 'flex';
+    showLoginScreen();
+    showToast('登录已过期，请重新登录', 'warning');
+    throw new Error('Unauthorized');
   }
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
 
@@ -416,172 +654,169 @@ function formatBytes(bytes) {
 
 // 加载解密页面
 async function loadDecryptPage() {
-  if (allUsers.length === 0) {
-    await loadUsers();
-  }
-  
+  if (allUsers.length === 0) await loadUsers();
   const select = document.getElementById('decryptUsername');
-  select.innerHTML = '<option value="">-- 选择用户 --</option>' + 
-    allUsers.map(u => `<option value="${u.username}">${u.username}</option>`).join('');
+  select.innerHTML = '<option value="">-- 选择用户 --</option>' +
+    allUsers.map(u => {
+      const rec = allRecordStats.find(r => r.username === u.username);
+      const hasVault = allVaults.some(v => v.username === u.username && v.data);
+      const tag = rec ? `[Records ${rec.total}条]` : hasVault ? '[Vault]' : '[无数据]';
+      return `<option value="${u.username}">${u.username} ${tag}</option>`;
+    }).join('');
+  document.getElementById('decryptDataSourceBadge').innerHTML = '';
+}
+
+// 用户切换时更新数据源徽章
+function onDecryptUserChange() {
+  const username = document.getElementById('decryptUsername').value;
+  const badge = document.getElementById('decryptDataSourceBadge');
+  if (!username) { badge.innerHTML = ''; return; }
+
+  const rec = allRecordStats.find(r => r.username === username);
+  const vault = allVaults.find(v => v.username === username && v.data);
+
+  const parts = [];
+  if (rec)   parts.push(`<span class="badge bg-success me-1">✅ Records ${rec.total} 条</span>`);
+  if (vault) parts.push(`<span class="badge bg-secondary">📦 Vault</span>`);
+  if (!rec && !vault) parts.push(`<span class="badge bg-danger">无可用数据</span>`);
+  badge.innerHTML = parts.join('');
 }
 
 // 解密后的数据缓存
 let decryptedDataCache = null;
 
-// 解密用户数据
+// 解密用户数据（自动选择最新数据源）
 async function decryptUserData() {
   const username = document.getElementById('decryptUsername').value;
   const password = document.getElementById('decryptPassword').value;
-  
-  if (!username) {
-    showToast('请选择用户', 'warning');
-    return;
-  }
-  if (!password) {
-    showToast('请输入用户密码', 'warning');
-    return;
-  }
-  
+  const source   = document.getElementById('decryptSource').value;
+
+  if (!username) { showToast('请选择用户', 'warning'); return; }
+  if (!password) { showToast('请输入用户密码', 'warning'); return; }
+
+  const user = allUsers.find(u => u.username === username);
+  if (!user?.salt) { showToast('找不到用户或用户没有 salt', 'warning'); return; }
+
   showLoading();
   try {
-    // 获取用户信息（包含 salt）
-    const user = allUsers.find(u => u.username === username);
-    if (!user || !user.salt) {
-      showToast('找不到用户或用户没有 salt', 'warning');
+    const recStat = allRecordStats.find(r => r.username === username);
+    const vault   = allVaults.find(v => v.username === username);
+
+    const preferRecords = source === 'records' || (source === 'auto' && !!recStat);
+    const preferVault   = source === 'vault'   || (source === 'auto' && !recStat);
+
+    let decrypted, dataSourceLabel;
+
+    if (preferRecords && recStat) {
+      const recs = await fetchAPI(`/api/admin/records/${encodeURIComponent(username)}`);
+      decrypted = await decryptFromRecords(recs, user.salt, password);
+      const lastSync = recStat.last_updated ? new Date(recStat.last_updated).toLocaleString('zh-CN') : '-';
+      dataSourceLabel = `Records（${recs.filter(r => !r.deleted).length} 条有效记录，最后同步 ${lastSync}）`;
+    } else if (preferVault && vault?.data && vault?.iv) {
+      decrypted = await decryptVaultData({ iv: vault.iv, data: vault.data }, user.salt, password);
+      const updated = vault.updatedAt ? new Date(vault.updatedAt).toLocaleString('zh-CN') : '-';
+      dataSourceLabel = `旧 Vault（最后更新 ${updated}）`;
+    } else {
+      showToast('该用户没有可解密的数据', 'warning');
       hideLoading();
       return;
     }
-    
-    // 获取用户的 vault 数据
-    const vault = allVaults.find(v => v.username === username);
-    if (!vault || !vault.data || !vault.iv) {
-      showToast('该用户没有加密数据', 'warning');
-      hideLoading();
-      return;
-    }
-    
-    // 解密数据 - 传入 {iv, data} 对象和用户的 salt
-    const encryptedObj = { iv: vault.iv, data: vault.data };
-    const decrypted = await decryptVaultData(encryptedObj, user.salt, password);
+
     decryptedDataCache = decrypted;
-    
-    // 显示结果
-    displayDecryptedData(decrypted);
+    displayDecryptedData(decrypted, dataSourceLabel);
     showToast('解密成功', 'success');
   } catch (error) {
     console.error('Decrypt error:', error);
     showToast('解密失败: 密码错误或数据损坏', 'danger');
-    document.getElementById('decryptResult').innerHTML = `
-      <div class="alert alert-danger">
-        <i class="bi bi-exclamation-triangle me-2"></i>
-        解密失败: ${error.message}
-      </div>
-    `;
+    document.getElementById('decryptResult').innerHTML =
+      `<div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-2"></i>解密失败: ${error.message}</div>`;
     document.getElementById('decryptStats').style.display = 'none';
   }
   hideLoading();
 }
 
-// AES-CBC 解密 (与 Flutter encrypt 包兼容)
-async function decryptVaultData(encryptedObj, saltBase64, password) {
-  // encryptedObj 包含 {iv, data}
-  const ivBase64 = encryptedObj.iv;
-  const dataBase64 = encryptedObj.data;
-  
-  if (!ivBase64 || !dataBase64) {
-    throw new Error('数据格式错误：缺少 iv 或 data 字段');
+// ── 从 Records 解密并重建完整数据集 ──────────────────────────
+async function decryptFromRecords(recs, saltBase64, password) {
+  const key = await deriveKey(saltBase64, password);
+  const accounts = [], transactions = [];
+  let expenseCategories = [], incomeCategories = [], accountColors = [];
+
+  for (const rec of recs) {
+    if (rec.deleted || !rec.iv || !rec.data) continue;
+    const obj = await decryptWithKey({ iv: rec.iv, data: rec.data }, key);
+    if (rec.type === 'account')     accounts.push(obj);
+    else if (rec.type === 'transaction') transactions.push(obj);
+    else if (rec.type === 'meta') {
+      if (obj.expenseCategories) expenseCategories = obj.expenseCategories;
+      if (obj.incomeCategories)  incomeCategories  = obj.incomeCategories;
+      if (obj.accountColors)     accountColors     = obj.accountColors;
+    }
   }
-  
-  // 解码 salt
+  transactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+  return { accounts, transactions, expenseCategories, incomeCategories, accountColors };
+}
+
+// ── AES-CBC 共享解密原语 ──────────────────────────────────────
+async function deriveKey(saltBase64, password) {
   const salt = base64ToArrayBuffer(saltBase64);
-  
-  // 从密码派生密钥 (PBKDF2, 1000 iterations, SHA-256)
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(password),
-    'PBKDF2',
-    false,
-    ['deriveBits', 'deriveKey']
+  const km = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']
   );
-  
-  const key = await crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: salt,
-      iterations: 1000,  // Flutter 使用 1000 次迭代
-      hash: 'SHA-256'
-    },
-    keyMaterial,
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 1000, hash: 'SHA-256' },
+    km,
     { name: 'AES-CBC', length: 256 },
-    false,
-    ['decrypt']
+    false, ['decrypt']
   );
-  
-  // 解码 IV 和密文
-  const iv = base64ToArrayBuffer(ivBase64);
-  const ciphertext = base64ToArrayBuffer(dataBase64);
-  
-  // 解密 (AES-CBC)
-  const decryptedBuffer = await crypto.subtle.decrypt(
-    { name: 'AES-CBC', iv: new Uint8Array(iv) },
-    key,
-    ciphertext
-  );
-  
-  // 解码为 JSON
-  const decryptedText = new TextDecoder().decode(decryptedBuffer);
-  return JSON.parse(decryptedText);
+}
+
+async function decryptWithKey({ iv: ivB64, data: dataB64 }, key) {
+  const iv   = base64ToArrayBuffer(ivB64);
+  const ciph = base64ToArrayBuffer(dataB64);
+  const buf  = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: new Uint8Array(iv) }, key, ciph);
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+// 旧 vault 整包解密（用新原语重写）
+async function decryptVaultData(encryptedObj, saltBase64, password) {
+  const key = await deriveKey(saltBase64, password);
+  return decryptWithKey(encryptedObj, key);
 }
 
 // Base64 转 ArrayBuffer
 function base64ToArrayBuffer(base64) {
-  const binaryString = atob(base64);
-  const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes.buffer;
 }
 
 // 显示解密后的数据
-function displayDecryptedData(data) {
+function displayDecryptedData(data, dataSourceLabel = '') {
   const resultDiv = document.getElementById('decryptResult');
-  
-  // 格式化 JSON 显示
   const formattedJson = JSON.stringify(data, null, 2);
-  
+
+  const sourceHtml = dataSourceLabel
+    ? `<div class="alert alert-info py-2 mb-3 small"><i class="bi bi-database me-1"></i><strong>数据源：</strong>${escapeHtml(dataSourceLabel)}</div>`
+    : '';
+
   resultDiv.innerHTML = `
+    ${sourceHtml}
     <ul class="nav nav-tabs mb-3" role="tablist">
-      <li class="nav-item">
-        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabOverview">概览</button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAccounts">账户</button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTransactions">交易</button>
-      </li>
-      <li class="nav-item">
-        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabRaw">原始数据</button>
-      </li>
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabOverview">概览</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAccounts">账户</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabTransactions">交易</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabRaw">原始数据</button></li>
     </ul>
     <div class="tab-content">
-      <div class="tab-pane fade show active" id="tabOverview">
-        ${renderOverview(data)}
-      </div>
-      <div class="tab-pane fade" id="tabAccounts">
-        ${renderAccounts(data.accounts || [])}
-      </div>
-      <div class="tab-pane fade" id="tabTransactions">
-        ${renderTransactions(data.transactions || [])}
-      </div>
+      <div class="tab-pane fade show active" id="tabOverview">${renderOverview(data)}</div>
+      <div class="tab-pane fade" id="tabAccounts">${renderAccounts(data.accounts || [])}</div>
+      <div class="tab-pane fade" id="tabTransactions">${renderTransactions(data.transactions || [])}</div>
       <div class="tab-pane fade" id="tabRaw">
-        <pre class="bg-light p-3" style="max-height: 500px; overflow: auto; font-size: 12px;">${escapeHtml(formattedJson)}</pre>
+        <pre class="bg-light p-3" style="max-height:500px;overflow:auto;font-size:12px;">${escapeHtml(formattedJson)}</pre>
       </div>
     </div>
   `;
-  
-  // 更新统计
   updateDecryptStats(data);
 }
 
@@ -782,13 +1017,19 @@ async function loadDbInfo() {
       <div class="col-sm-6 col-lg-3">
         <div class="p-3 bg-light rounded text-center">
           <div class="h3 text-success mb-1">${info.vaults}</div>
-          <div class="text-muted small">Vault 数</div>
+          <div class="text-muted small">Vault 数（旧）</div>
         </div>
       </div>
       <div class="col-sm-6 col-lg-3">
         <div class="p-3 bg-light rounded text-center">
-          <div class="h3 text-warning mb-1">${info.dbSize != null ? formatBytes(info.dbSize) : '-'}</div>
-          <div class="text-muted small">文件大小</div>
+          <div class="h3 text-warning mb-1">${info.records ?? '-'}</div>
+          <div class="text-muted small">Records 总数</div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 bg-light rounded text-center">
+          <div class="h3 text-info mb-1">${info.syncUsers ?? '-'} / ${info.users}</div>
+          <div class="text-muted small">已迁移用户</div>
         </div>
       </div>
       <div class="col-sm-6 col-lg-3">
@@ -804,13 +1045,23 @@ async function loadDbInfo() {
 }
 
 // 下载 JSON 备份
-function downloadDump() {
-  const url = `${API_URL}/api/admin/db/dump`;
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = '';
-  a.click();
-  showToast('备份下载已开始', 'success');
+async function downloadDump() {
+  showLoading();
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (adminToken) headers['Authorization'] = `Bearer ${adminToken}`;
+    const res = await fetch(`${API_URL}/api/admin/db/dump`, { headers });
+    if (res.status === 401) { showToast('登录已过期', 'warning'); hideLoading(); return; }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `moneyflow-dump-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('备份下载已开始', 'success');
+  } catch (e) { showToast('下载失败: ' + e.message, 'danger'); }
+  hideLoading();
 }
 
 // 从 JSON 备份恢复
@@ -837,7 +1088,7 @@ async function restoreFromJson() {
 
     const res = await fetch(`${API_URL}/api/admin/db/restore`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${adminToken}` },
       body: JSON.stringify({ users: dump.users, vaults: dump.vaults }),
     });
     const result = await res.json();

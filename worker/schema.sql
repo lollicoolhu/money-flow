@@ -20,3 +20,25 @@ CREATE TABLE IF NOT EXISTS vaults (
   created_at TEXT,
   PRIMARY KEY (username, chunk_id)
 );
+
+-- ── 阶段二：记录级增量同步 ─────────────────────────────────────
+CREATE TABLE IF NOT EXISTS records (
+  username   TEXT NOT NULL,
+  record_id  TEXT NOT NULL,
+  type       TEXT NOT NULL,          -- account | transaction | meta（明文）
+  iv         TEXT,                   -- 单条记录 AES-CBC 密文的 IV
+  data       TEXT,                   -- 密文；deleted=1 时可为空
+  deleted    INTEGER NOT NULL DEFAULT 0,  -- 墓碑标记
+  version    INTEGER NOT NULL DEFAULT 1,  -- 每条记录各自乐观锁
+  seq        INTEGER NOT NULL,       -- 服务器分配的单调序号（同步游标）
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (username, record_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_records_cursor ON records(username, seq);
+
+-- 每用户单调 seq 计数器，保证多端并发推送时游标不撞
+CREATE TABLE IF NOT EXISTS sync_state (
+  username TEXT PRIMARY KEY,
+  last_seq INTEGER NOT NULL DEFAULT 0
+);

@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
 import '../models/transaction_type.dart';
@@ -28,6 +31,16 @@ class AppProvider with ChangeNotifier {
   String _appThemeMode = 'wise';
   // Brightness: 'light', 'dark', or 'system'
   String _appBrightness = 'system';
+
+  // ── 阶段二：记录级同步状态 ──────────────────────────────────
+  int _syncCursor = 0;                    // 上次拉取游标（seq）
+  Map<String, int> _recordVersions = {};  // record_id → version（乐观锁）
+  Set<String> _dirty = {};               // 待推送的 record_id
+  Map<String, String> _tombstones = {};  // record_id → type（已删除需推墓碑）
+  bool _isMigrated = false;              // blob→records 迁移完成标记
+  Timer? _pushDebounce;
+  bool _isPushing = false;               // 防止并发推送
+  Timer? _migrationTimer;               // 迁移定时器，logout 时取消
 
   User? get currentUser => _currentUser;
   List<Account> get accounts => _accounts;
@@ -105,11 +118,42 @@ class AppProvider with ChangeNotifier {
     _appBrightness = prefs.getString('MF_BRIGHTNESS') ?? 'system';
   }
 
+  // ── 阶段二：同步状态持久化 ──────────────────────────────────
+
+  Future<void> _loadSyncState() async {
+    final username = _currentUser?.username ?? '';
+    final prefs = await SharedPreferences.getInstance();
+    _syncCursor = prefs.getInt('MF_SYNC_CURSOR_$username') ?? 0;
+    _isMigrated = prefs.getBool('MF_SYNC_MIGRATED_$username') ?? false;
+    final versionsJson =
+        prefs.getString('MF_SYNC_RECORD_VERSIONS_$username') ?? '{}';
+    final versionsMap = jsonDecode(versionsJson) as Map<String, dynamic>;
+    _recordVersions =
+        versionsMap.map((k, v) => MapEntry(k, (v as num).toInt()));
+  }
+
+  Future<void> _saveSyncState() async {
+    final username = _currentUser?.username ?? '';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('MF_SYNC_CURSOR_$username', _syncCursor);
+    await prefs.setBool('MF_SYNC_MIGRATED_$username', _isMigrated);
+    await prefs.setString(
+        'MF_SYNC_RECORD_VERSIONS_$username', jsonEncode(_recordVersions));
+  }
+
+  void _markDirty(String recordId) => _dirty.add(recordId);
+
+  void _schedulePush() {
+    _pushDebounce?.cancel();
+    _pushDebounce = Timer(const Duration(milliseconds: 1500), _pushSync);
+  }
+
   /// 初始化并尝试自动登录
   Future<bool> tryAutoLogin() async {
     // 先加载本地设置
     await _loadHideAmountsSetting();
     await _loadThemeSettings();
+    await _loadSyncState();
     await DatabaseService.initialize();
 
     try {
@@ -168,52 +212,117 @@ class AppProvider with ChangeNotifier {
       await prefs.setString('MF_USERNAME', user.username);
       await prefs.setString('MF_SESSION_KEY', key);
 
-      final cloudVault = await DatabaseService.getVault(user.username);
+      // 确保同步状态已从持久化存储加载（tryAutoLogin 已调用过则幂等）
+      await _loadSyncState();
 
-      if (cloudVault != null) {
-        _vaultVersion =
-            cloudVault['version'] is int ? cloudVault['version'] as int : 0;
-        _vaultUpdatedAt = cloudVault['updatedAt'] as String?;
-        final decrypted = await EncryptionService.decrypt(
-          {'iv': cloudVault['iv'], 'data': cloudVault['data']},
-          key,
-        );
-        _accounts = (decrypted['accounts'] as List)
-            .map((a) => Account.fromJson(a))
-            .toList();
-        _transactions = (decrypted['transactions'] as List)
-            .map((t) => Transaction.fromJson(t))
-            .toList();
-        // 加载自定义设置
-        if (decrypted['expenseCategories'] != null) {
-          _expenseCategories =
-              List<String>.from(decrypted['expenseCategories']);
-          await SettingsService.setExpenseCategories(_expenseCategories);
+      // 清空内存，防止脏数据
+      _accounts = [];
+      _transactions = [];
+
+      // ── 阶段二：统一全量拉取（登录/刷新/冷启动都走同一路径）──────
+      // 不依赖 _syncCursor：无论本地游标如何，登录时都从 seq=0 全量拉，
+      // 用「实际拉到的有效记录数」判断是否成功，避免游标残留导致空数据。
+      bool loadedFromRecords = false;
+      try {
+        int since = 0;
+        bool hasMore = true;
+        int appliedCount = 0;
+
+        while (hasMore) {
+          final pullResult =
+              await DatabaseService.pullSync(user.username, since);
+          for (final record in pullResult.records) {
+            await _applyServerRecord(record);
+            _recordVersions[record.recordId] = record.version;
+            if (!record.deleted) appliedCount++;
+          }
+          if (pullResult.cursor > since) since = pullResult.cursor;
+          hasMore = pullResult.hasMore && pullResult.records.isNotEmpty;
+        }
+
+        if (appliedCount > 0) {
+          _syncCursor = since;
+          _isMigrated = true;
+          await _saveSyncState();
+          loadedFromRecords = true;
+        }
+      } catch (e) {
+        debugPrint('login full pull failed: $e');
+        loadedFromRecords = false;
+      }
+
+      // ── 兜底：从旧 blob vault 加载（新用户或迁移前）──────────
+      if (!loadedFromRecords) {
+        final cloudVault =
+            await DatabaseService.getVault(user.username);
+
+        if (cloudVault != null) {
+          _vaultVersion = cloudVault['version'] is int
+              ? cloudVault['version'] as int
+              : 0;
+          _vaultUpdatedAt = cloudVault['updatedAt'] as String?;
+          final decrypted = await EncryptionService.decrypt(
+            {'iv': cloudVault['iv'], 'data': cloudVault['data']},
+            key,
+          );
+          _accounts = (decrypted['accounts'] as List)
+              .map((a) => Account.fromJson(a))
+              .toList();
+          _transactions = (decrypted['transactions'] as List)
+              .map((t) => Transaction.fromJson(t))
+              .toList();
+          if (decrypted['expenseCategories'] != null) {
+            _expenseCategories =
+                List<String>.from(decrypted['expenseCategories']);
+            await SettingsService.setExpenseCategories(_expenseCategories);
+          } else {
+            _expenseCategories =
+                await SettingsService.getExpenseCategories(includeSystem: true);
+          }
+          if (decrypted['incomeCategories'] != null) {
+            _incomeCategories =
+                List<String>.from(decrypted['incomeCategories']);
+            await SettingsService.setIncomeCategories(_incomeCategories);
+          } else {
+            _incomeCategories =
+                await SettingsService.getIncomeCategories(includeSystem: true);
+          }
+          if (decrypted['accountColors'] != null) {
+            _accountColors = List<String>.from(decrypted['accountColors']);
+            await SettingsService.setAccountColors(_accountColors);
+          } else {
+            _accountColors = await SettingsService.getAccountColors();
+          }
+
+          // ── 触发 blob→records 迁移推送（异步，不阻塞登录）───
+          if (!_isMigrated) {
+            _scheduleBlobMigration();
+          }
         } else {
+          _vaultVersion = 0;
+          _vaultUpdatedAt = null;
+          // 新用户，加载默认设置
           _expenseCategories =
               await SettingsService.getExpenseCategories(includeSystem: true);
-        }
-        if (decrypted['incomeCategories'] != null) {
-          _incomeCategories = List<String>.from(decrypted['incomeCategories']);
-          await SettingsService.setIncomeCategories(_incomeCategories);
-        } else {
           _incomeCategories =
               await SettingsService.getIncomeCategories(includeSystem: true);
-        }
-        if (decrypted['accountColors'] != null) {
-          _accountColors = List<String>.from(decrypted['accountColors']);
-          await SettingsService.setAccountColors(_accountColors);
-        } else {
           _accountColors = await SettingsService.getAccountColors();
+          // 新用户视为已迁移（无需迁移）
+          _isMigrated = true;
+          await _saveSyncState();
         }
-      } else {
-        _vaultVersion = 0;
-        _vaultUpdatedAt = null;
-        // 新用户，加载默认设置
+      }
+
+      // 加载本地设置（如没从 records 里拿到）
+      if (_expenseCategories.isEmpty) {
         _expenseCategories =
             await SettingsService.getExpenseCategories(includeSystem: true);
+      }
+      if (_incomeCategories.isEmpty) {
         _incomeCategories =
             await SettingsService.getIncomeCategories(includeSystem: true);
+      }
+      if (_accountColors.isEmpty) {
         _accountColors = await SettingsService.getAccountColors();
       }
 
@@ -225,6 +334,34 @@ class AppProvider with ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+  }
+
+  /// blob→records 首次迁移：把所有账户/交易/设置标记为 dirty，异步推送
+  void _scheduleBlobMigration() {
+    _migrationTimer?.cancel();
+    final migratingUser = _currentUser?.username;
+    _migrationTimer = Timer(const Duration(milliseconds: 500), () async {
+      // 如果用户已切换或登出则放弃
+      if (_currentUser == null || _currentUser!.username != migratingUser) {
+        return;
+      }
+      for (final acc in _accounts) {
+        _markDirty(acc.id);
+      }
+      for (final tx in _transactions) {
+        _markDirty(tx.id);
+      }
+      _markDirty('settings');
+      await _pushSync();
+      // 推送完成后立即做一次全量拉取，把 cursor 推进到正确位置
+      await _pullSync();
+      // 再次确认用户仍在线才更新迁移标记
+      if (_currentUser != null && _currentUser!.username == migratingUser) {
+        _isMigrated = true;
+        await _saveSyncState();
+        debugPrint('blob→records migration completed for $migratingUser');
+      }
+    });
   }
 
   Future<void> saveData() async {
@@ -265,7 +402,8 @@ class AppProvider with ChangeNotifier {
   void addAccount(Account account) {
     _accounts.add(account);
     notifyListeners();
-    saveData();
+    _markDirty(account.id);
+    _schedulePush();
   }
 
   void updateAccount(String id, Map<String, dynamic> fields) {
@@ -274,35 +412,62 @@ class AppProvider with ChangeNotifier {
       final acc = _accounts[index];
       _accounts[index] = LedgerService.updateAccount(acc, fields);
       notifyListeners();
-      saveData();
+      _markDirty(id);
+      _schedulePush();
     }
   }
 
   void deleteAccount(String id) {
+    // 收集需要推墓碑的关联交易
+    final txToDelete = _transactions
+        .where((t) => t.accountId == id || t.toAccountId == id)
+        .map((t) => t.id)
+        .toList();
+
     _accounts.removeWhere((a) => a.id == id);
     _transactions.removeWhere((t) => t.accountId == id || t.toAccountId == id);
+
+    // 注册墓碑
+    _tombstones[id] = 'account';
+    for (final txId in txToDelete) {
+      _tombstones[txId] = 'transaction';
+    }
+    _dirty.add(id);
+    _dirty.addAll(txToDelete);
+
     notifyListeners();
-    saveData();
+    _schedulePush();
   }
 
   void addTransaction(Transaction tx) {
     _transactions.insert(0, tx);
     _accounts = LedgerService.applyTransaction(_accounts, tx);
-
     notifyListeners();
-    saveData();
+    _markDirty(tx.id);
+    _markDirty(tx.accountId);
+    if (tx.toAccountId != null) _markDirty(tx.toAccountId!);
+    _schedulePush();
   }
 
   void deleteTransaction(String txId) {
-    final tx = _transactions.firstWhere((t) => t.id == txId);
+    final txIndex = _transactions.indexWhere((t) => t.id == txId);
+    if (txIndex == -1) return; // 记录已不存在，忽略
+    final tx = _transactions[txIndex];
     _accounts = LedgerService.applyTransaction(_accounts, tx, reverse: true);
-    _transactions.removeWhere((t) => t.id == txId);
+    _transactions.removeAt(txIndex);
+    // 推墓碑 + 更新账户余额
+    _tombstones[txId] = 'transaction';
+    _dirty.add(txId);
+    _markDirty(tx.accountId);
+    if (tx.toAccountId != null) _markDirty(tx.toAccountId!);
     notifyListeners();
-    saveData();
+    _schedulePush();
   }
 
   void updateTransaction(String txId, Map<String, dynamic> updates) {
-    final oldTx = _transactions.firstWhere((t) => t.id == txId);
+    final oldTxIndex = _transactions.indexWhere((t) => t.id == txId);
+    if (oldTxIndex == -1) return; // 记录已不存在，忽略
+    final oldTx = _transactions[oldTxIndex];
 
     // 创建新交易
     final typeStr = updates['type'] as String;
@@ -333,8 +498,15 @@ class AppProvider with ChangeNotifier {
     _transactions.removeWhere((t) => t.id == txId);
     _transactions.insert(0, newTx);
 
+    // 标记交易及所有受影响账户为脏
+    _markDirty(txId);
+    _markDirty(oldTx.accountId);
+    if (oldTx.toAccountId != null) _markDirty(oldTx.toAccountId!);
+    _markDirty(newTx.accountId);
+    if (newTx.toAccountId != null) _markDirty(newTx.toAccountId!);
+
     notifyListeners();
-    saveData();
+    _schedulePush();
   }
 
   void recordBalance(String accountId, double newBalance) {
@@ -343,7 +515,8 @@ class AppProvider with ChangeNotifier {
       final acc = _accounts[index];
       _accounts[index] = LedgerService.recordBalance(acc, newBalance);
       notifyListeners();
-      saveData();
+      _markDirty(accountId);
+      _schedulePush();
     }
   }
 
@@ -351,12 +524,33 @@ class AppProvider with ChangeNotifier {
     final result = LedgerService.settleAll(_accounts, settlementDate);
     _accounts = result.accounts;
     _transactions.insertAll(0, result.transactions);
+    // 标记新交易 + 所有已结算账户
+    for (final tx in result.transactions) {
+      _markDirty(tx.id);
+      _markDirty(tx.accountId);
+    }
+    for (final acc in result.accounts) {
+      _markDirty(acc.id);
+    }
     notifyListeners();
-    saveData();
+    _schedulePush();
   }
 
   Future<void> logout() async {
+    _pushDebounce?.cancel();
+    _pushDebounce = null;
+    _migrationTimer?.cancel();
+    _migrationTimer = null;
+    _isPushing = false;
     await clearAutoLogin();
+    // 先持久化重置状态（_currentUser 仍不为 null，存到正确的用户名 key）
+    _syncCursor = 0;
+    _recordVersions = {};
+    _dirty = {};
+    _tombstones = {};
+    _isMigrated = false;
+    await _saveSyncState();
+    // 再清内存
     _currentUser = null;
     _sessionKey = null;
     _accounts = [];
@@ -377,7 +571,8 @@ class AppProvider with ChangeNotifier {
     _expenseCategories = List.from(categories);
     await SettingsService.setExpenseCategories(categories);
     notifyListeners();
-    saveData();
+    _markDirty('settings');
+    _schedulePush();
   }
 
   /// 更新收入类别
@@ -385,7 +580,8 @@ class AppProvider with ChangeNotifier {
     _incomeCategories = List.from(categories);
     await SettingsService.setIncomeCategories(categories);
     notifyListeners();
-    saveData();
+    _markDirty('settings');
+    _schedulePush();
   }
 
   /// 更新账户颜色
@@ -393,48 +589,52 @@ class AppProvider with ChangeNotifier {
     _accountColors = List.from(colors);
     await SettingsService.setAccountColors(colors);
     notifyListeners();
-    saveData();
+    _markDirty('settings');
+    _schedulePush();
   }
 
   /// 手动同步数据（从服务器拉取最新数据）
   Future<void> syncData() async {
     if (_currentUser == null || _sessionKey == null) return;
-    if (DatabaseService.isMock) return; // 本地模式不需要同步
+    await _pullSync();
+  }
 
+  // ── 阶段二：记录级同步引擎 ──────────────────────────────────
+
+  /// 增量拉取：从 _syncCursor 开始拉，解密合并到内存，推进游标
+  Future<void> _pullSync() async {
+    if (_currentUser == null || _sessionKey == null) return;
     try {
       _dbStatus = 'syncing';
       notifyListeners();
 
-      final cloudVault = await DatabaseService.getVault(_currentUser!.username);
+      bool changed = false;
+      bool hasMore = true;
+      int since = _syncCursor;
 
-      if (cloudVault != null) {
-        _vaultVersion =
-            cloudVault['version'] is int ? cloudVault['version'] as int : 0;
-        _vaultUpdatedAt = cloudVault['updatedAt'] as String?;
-        final decrypted = await EncryptionService.decrypt(
-          {'iv': cloudVault['iv'], 'data': cloudVault['data']},
-          _sessionKey!,
-        );
-        _accounts = (decrypted['accounts'] as List)
-            .map((a) => Account.fromJson(a))
-            .toList();
-        _transactions = (decrypted['transactions'] as List)
-            .map((t) => Transaction.fromJson(t))
-            .toList();
-        // 同步自定义设置
-        if (decrypted['expenseCategories'] != null) {
-          _expenseCategories =
-              List<String>.from(decrypted['expenseCategories']);
-          await SettingsService.setExpenseCategories(_expenseCategories);
+      while (hasMore) {
+        final result =
+            await DatabaseService.pullSync(_currentUser!.username, since);
+
+        for (final record in result.records) {
+          await _applyServerRecord(record);
+          _recordVersions[record.recordId] = record.version;
+          // 若服务器刚应用了我们自己推的记录，清除 dirty
+          _dirty.remove(record.recordId);
+          _tombstones.remove(record.recordId);
+          changed = true;
         }
-        if (decrypted['incomeCategories'] != null) {
-          _incomeCategories = List<String>.from(decrypted['incomeCategories']);
-          await SettingsService.setIncomeCategories(_incomeCategories);
+
+        if (result.cursor > since) {
+          since = result.cursor;
+          _syncCursor = result.cursor;
         }
-        if (decrypted['accountColors'] != null) {
-          _accountColors = List<String>.from(decrypted['accountColors']);
-          await SettingsService.setAccountColors(_accountColors);
-        }
+        hasMore = result.hasMore && result.records.isNotEmpty;
+      }
+
+      if (changed) {
+        await _saveSyncState();
+        notifyListeners();
       }
 
       _dbStatus = 'connected';
@@ -442,7 +642,188 @@ class AppProvider with ChangeNotifier {
     } catch (e) {
       _dbStatus = 'error';
       notifyListeners();
-      rethrow;
+      debugPrint('pullSync failed: $e');
+    }
+  }
+
+  /// 防抖推送：把 _dirty 里的所有记录加密后上传，处理冲突（LWW）
+  Future<void> _pushSync() async {
+    if (_currentUser == null || _sessionKey == null) return;
+    if (_dirty.isEmpty) return;
+    if (_isPushing) return; // 已有推送进行中，本次跳过（dirty 仍在，下次推送会包含）
+
+    _isPushing = true;
+    try {
+      final changes = <SyncChange>[];
+      final dirtySnapshot = Set<String>.from(_dirty);
+
+      for (final recordId in dirtySnapshot) {
+        // 墓碑
+        if (_tombstones.containsKey(recordId)) {
+          changes.add(SyncChange(
+            recordId: recordId,
+            type: _tombstones[recordId]!,
+            deleted: true,
+            expectedVersion: _recordVersions[recordId] ?? 0,
+          ));
+          continue;
+        }
+
+        // meta 设置
+        if (recordId == 'settings') {
+          final metaData = {
+            'expenseCategories': _expenseCategories,
+            'incomeCategories': _incomeCategories,
+            'accountColors': _accountColors,
+          };
+          final enc = await EncryptionService.encryptRecord(
+              metaData, _sessionKey!);
+          changes.add(SyncChange(
+            recordId: 'settings',
+            type: 'meta',
+            iv: enc['iv'],
+            data: enc['data'],
+            expectedVersion: _recordVersions['settings'] ?? 0,
+          ));
+          continue;
+        }
+
+        // 账户
+        final account =
+            _accounts.where((a) => a.id == recordId).firstOrNull;
+        if (account != null) {
+          final enc = await EncryptionService.encryptRecord(
+              account.toJson(), _sessionKey!);
+          changes.add(SyncChange(
+            recordId: recordId,
+            type: 'account',
+            iv: enc['iv'],
+            data: enc['data'],
+            expectedVersion: _recordVersions[recordId] ?? 0,
+          ));
+          continue;
+        }
+
+        // 交易
+        final tx =
+            _transactions.where((t) => t.id == recordId).firstOrNull;
+        if (tx != null) {
+          final enc =
+              await EncryptionService.encryptRecord(tx.toJson(), _sessionKey!);
+          changes.add(SyncChange(
+            recordId: recordId,
+            type: 'transaction',
+            iv: enc['iv'],
+            data: enc['data'],
+            expectedVersion: _recordVersions[recordId] ?? 0,
+          ));
+          continue;
+        }
+
+        // 找不到对应记录（可能在防抖期间被删除），直接清除
+        _dirty.remove(recordId);
+        _tombstones.remove(recordId);
+      }
+
+      if (changes.isEmpty) {
+        _dirty.clear();
+        return;
+      }
+
+      _dbStatus = 'syncing';
+      notifyListeners();
+
+      final result = await DatabaseService.pushSync(
+          _currentUser!.username, changes);
+
+      // 处理成功应用的记录
+      for (final applied in result.applied) {
+        _recordVersions[applied.recordId] = applied.version;
+        _dirty.remove(applied.recordId);
+        _tombstones.remove(applied.recordId);
+      }
+
+      // 处理冲突：LWW — 接受服务器版本
+      for (final conflict in result.conflicts) {
+        await _applyServerRecord(conflict.server);
+        _recordVersions[conflict.recordId] = conflict.server.version;
+        _dirty.remove(conflict.recordId);
+        _tombstones.remove(conflict.recordId);
+      }
+
+      // 注意：不从 push 结果更新 _syncCursor
+      // cursor 只由 _pullSync 推进，push 返回的 cursor 仅是服务器当前写入位置
+      // 若从 push 更新 cursor，下次 login 的增量 pull 会跳过自己推的记录导致数据丢失
+
+      await _saveSyncState();
+
+      _dbStatus = 'connected';
+      notifyListeners();
+    } catch (e) {
+      _dbStatus = 'error';
+      notifyListeners();
+      debugPrint('pushSync failed: $e');
+    } finally {
+      _isPushing = false;
+      // 若推送期间又有新的 dirty，立即再调度一次
+      if (_dirty.isNotEmpty) {
+        _schedulePush();
+      }
+    }
+  }
+
+  /// 将服务器单条记录合并到本地内存（pull 和冲突解决共用）
+  Future<void> _applyServerRecord(SyncRecord record) async {
+    if (record.deleted) {
+      _accounts.removeWhere((a) => a.id == record.recordId);
+      _transactions.removeWhere((t) => t.id == record.recordId);
+      return;
+    }
+
+    if (record.iv == null || record.data == null) return;
+
+    final decrypted = await EncryptionService.decryptRecord(
+      {'iv': record.iv!, 'data': record.data!},
+      _sessionKey!,
+    );
+
+    switch (record.type) {
+      case 'account':
+        final account = Account.fromJson(decrypted);
+        final idx = _accounts.indexWhere((a) => a.id == account.id);
+        if (idx >= 0) {
+          _accounts[idx] = account;
+        } else {
+          _accounts.add(account);
+        }
+        break;
+
+      case 'transaction':
+        final tx = Transaction.fromJson(decrypted);
+        final idx = _transactions.indexWhere((t) => t.id == tx.id);
+        if (idx >= 0) {
+          _transactions[idx] = tx;
+        } else {
+          _transactions.insert(0, tx);
+        }
+        break;
+
+      case 'meta':
+        if (decrypted['expenseCategories'] != null) {
+          _expenseCategories =
+              List<String>.from(decrypted['expenseCategories']);
+          await SettingsService.setExpenseCategories(_expenseCategories);
+        }
+        if (decrypted['incomeCategories'] != null) {
+          _incomeCategories =
+              List<String>.from(decrypted['incomeCategories']);
+          await SettingsService.setIncomeCategories(_incomeCategories);
+        }
+        if (decrypted['accountColors'] != null) {
+          _accountColors = List<String>.from(decrypted['accountColors']);
+          await SettingsService.setAccountColors(_accountColors);
+        }
+        break;
     }
   }
 
@@ -491,14 +872,22 @@ class AppProvider with ChangeNotifier {
       {bool merge = false}) async {
     try {
       if (merge) {
-        // 合并模式：保留现有数据，添加新数据
         await _mergeBackupData(backupData);
       } else {
-        // 替换模式：完全替换现有数据
         await _replaceWithBackupData(backupData);
       }
 
-      // 保存到云端
+      // 标记所有记录为 dirty，走记录级推送
+      for (final acc in _accounts) {
+        _markDirty(acc.id);
+      }
+      for (final tx in _transactions) {
+        _markDirty(tx.id);
+      }
+      _markDirty('settings');
+
+      // 记录级推送（同时保留旧 blob 兜底）
+      await _pushSync();
       await saveData();
 
       debugPrint('Data restored successfully');
@@ -531,16 +920,16 @@ class AppProvider with ChangeNotifier {
 
   /// 合并模式恢复
   Future<void> _mergeBackupData(BackupData backupData) async {
-    // 合并账户（避免 ID 冲突）
+    const uuid = Uuid();
     final existingAccountIds = _accounts.map((a) => a.id).toSet();
-    final accountIdMap = <String, String>{}; // 旧ID -> 新ID 映射
+    final accountIdMap = <String, String>{};
 
     for (final account in backupData.accounts) {
       String newId = account.id;
 
-      // 如果 ID 冲突，生成新 ID
+      // 如果 ID 冲突，生成新 UUID
       if (existingAccountIds.contains(account.id)) {
-        newId = DateTime.now().millisecondsSinceEpoch.toString();
+        newId = uuid.v4();
         accountIdMap[account.id] = newId;
       }
 
@@ -567,9 +956,9 @@ class AppProvider with ChangeNotifier {
           ? (accountIdMap[transaction.toAccountId!] ?? transaction.toAccountId)
           : null;
 
-      // 如果交易 ID 冲突，生成新 ID
+      // 如果交易 ID 冲突，生成新 UUID
       if (existingTransactionIds.contains(transaction.id)) {
-        newId = DateTime.now().millisecondsSinceEpoch.toString();
+        newId = uuid.v4();
       }
 
       _transactions.add(Transaction(

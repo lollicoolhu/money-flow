@@ -230,6 +230,105 @@ class DatabaseService {
       };
     }
 
+    // ── 阶段二：记录级增量同步 ──────────────────────────────────
+
+    if (path == '/sync/pull') {
+      final username = body!['username'] as String;
+      final since = (body['since'] as num?)?.toInt() ?? 0;
+      const limit = 500;
+
+      final recordsJson =
+          prefs.getString('MOCK_SYNC_RECORDS_$username') ?? '[]';
+      final List<dynamic> allRecords = jsonDecode(recordsJson);
+
+      final filtered = allRecords
+          .where((r) => ((r as Map)['seq'] as num).toInt() > since)
+          .toList()
+        ..sort((a, b) => ((a as Map)['seq'] as num)
+            .toInt()
+            .compareTo(((b as Map)['seq'] as num).toInt()));
+
+      final hasMore = filtered.length > limit;
+      final records = hasMore ? filtered.sublist(0, limit) : filtered;
+      final cursor = records.isNotEmpty
+          ? ((records.last as Map)['seq'] as num).toInt()
+          : since;
+
+      return {'records': records, 'cursor': cursor, 'hasMore': hasMore};
+    }
+
+    if (path == '/sync/push') {
+      final username = body!['username'] as String;
+      final changes = body['changes'] as List;
+
+      final recordsJson =
+          prefs.getString('MOCK_SYNC_RECORDS_$username') ?? '[]';
+      final List<dynamic> allRecords = jsonDecode(recordsJson);
+      final Map<String, dynamic> recordMap = {
+        for (final r in allRecords) (r as Map)['record_id'] as String: r,
+      };
+
+      int lastSeq = prefs.getInt('MOCK_SYNC_SEQ_$username') ?? 0;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final List<dynamic> applied = [];
+      final List<dynamic> conflicts = [];
+
+      // 第一遍：区分接受 vs 冲突
+      final List<Map<String, dynamic>> toWrite = [];
+      for (final change in changes) {
+        final c = change as Map;
+        final recordId = c['record_id'] as String;
+        final existing = recordMap[recordId] as Map?;
+        final currentVersion =
+            existing != null ? (existing['version'] as num).toInt() : 0;
+        final expectedVersion = (c['expectedVersion'] as num?)?.toInt() ?? 0;
+
+        if (existing != null && expectedVersion != currentVersion) {
+          conflicts.add({
+            'record_id': recordId,
+            'serverVersion': currentVersion,
+            'server': Map<String, dynamic>.from(existing),
+          });
+        } else {
+          toWrite.add(Map<String, dynamic>.from(c));
+        }
+      }
+
+      // 分配 seq
+      final seqStart = lastSeq + 1;
+      lastSeq += toWrite.length;
+      await prefs.setInt('MOCK_SYNC_SEQ_$username', lastSeq);
+
+      // 写入接受的记录
+      int seqI = seqStart;
+      for (final change in toWrite) {
+        final recordId = change['record_id'] as String;
+        final existing = recordMap[recordId] as Map?;
+        final currentVersion =
+            existing != null ? (existing['version'] as num).toInt() : 0;
+        final newVersion = currentVersion + 1;
+        final seq = seqI++;
+
+        recordMap[recordId] = {
+          'record_id': recordId,
+          'type': change['type'],
+          'iv': change['iv'],
+          'data': change['data'],
+          'deleted': change['deleted'] ?? false,
+          'version': newVersion,
+          'seq': seq,
+          'updated_at': now,
+        };
+
+        applied.add({'record_id': recordId, 'version': newVersion, 'seq': seq});
+      }
+
+      await prefs.setString('MOCK_SYNC_RECORDS_$username',
+          jsonEncode(recordMap.values.toList()));
+
+      return {'applied': applied, 'conflicts': conflicts, 'cursor': lastSeq};
+    }
+
     return null;
   }
 
@@ -265,21 +364,42 @@ class DatabaseService {
     });
     return VaultSaveResult.fromJson(Map<String, dynamic>.from(result ?? {}));
   }
+
+  // ── 阶段二：记录级增量同步 ──────────────────────────────────
+
+  /// 增量拉取：返回 seq > since 之后的所有变更
+  static Future<SyncPullResult> pullSync(String username, int since) async {
+    final result = await _apiRequest('/sync/pull', method: 'POST', body: {
+      'username': username,
+      'since': since,
+    });
+    return SyncPullResult.fromJson(Map<String, dynamic>.from(result ?? {}));
+  }
+
+  /// 推送本地变更（逐条 CAS）
+  static Future<SyncPushResult> pushSync(
+      String username, List<SyncChange> changes) async {
+    final result = await _apiRequest('/sync/push', method: 'POST', body: {
+      'username': username,
+      'changes': changes.map((c) => c.toJson()).toList(),
+    });
+    return SyncPushResult.fromJson(Map<String, dynamic>.from(result ?? {}));
+  }
 }
 
-/// HTTP Response 扩展
+// ── HTTP 扩展 ──────────────────────────────────────────────
+
 extension on http.Response {
   bool get ok => statusCode >= 200 && statusCode < 300;
 }
+
+// ── 旧 Vault 模型 ──────────────────────────────────────────
 
 class VaultSaveResult {
   final int version;
   final String? updatedAt;
 
-  const VaultSaveResult({
-    required this.version,
-    this.updatedAt,
-  });
+  const VaultSaveResult({required this.version, this.updatedAt});
 
   factory VaultSaveResult.fromJson(Map<String, dynamic> json) {
     return VaultSaveResult(
@@ -291,9 +411,146 @@ class VaultSaveResult {
 
 class VaultConflictException implements Exception {
   final String message;
-
   const VaultConflictException(this.message);
-
   @override
   String toString() => message;
+}
+
+// ── 阶段二：同步模型 ───────────────────────────────────────
+
+/// 服务器返回的单条同步记录
+class SyncRecord {
+  final String recordId;
+  final String type;
+  final String? iv;
+  final String? data;
+  final bool deleted;
+  final int version;
+  final int seq;
+  final String? updatedAt;
+
+  const SyncRecord({
+    required this.recordId,
+    required this.type,
+    this.iv,
+    this.data,
+    this.deleted = false,
+    required this.version,
+    required this.seq,
+    this.updatedAt,
+  });
+
+  factory SyncRecord.fromJson(Map<String, dynamic> json) => SyncRecord(
+        recordId: json['record_id'] as String,
+        type: json['type'] as String,
+        iv: json['iv'] as String?,
+        data: json['data'] as String?,
+        deleted: json['deleted'] as bool? ?? false,
+        version: (json['version'] as num).toInt(),
+        seq: (json['seq'] as num).toInt(),
+        updatedAt: json['updated_at'] as String?,
+      );
+}
+
+/// 推送给服务器的单条变更
+class SyncChange {
+  final String recordId;
+  final String type;
+  final String? iv;
+  final String? data;
+  final bool deleted;
+  final int expectedVersion;
+
+  const SyncChange({
+    required this.recordId,
+    required this.type,
+    this.iv,
+    this.data,
+    this.deleted = false,
+    required this.expectedVersion,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'record_id': recordId,
+        'type': type,
+        if (iv != null) 'iv': iv,
+        if (data != null) 'data': data,
+        'deleted': deleted,
+        'expectedVersion': expectedVersion,
+      };
+}
+
+/// 拉取结果
+class SyncPullResult {
+  final List<SyncRecord> records;
+  final int cursor;
+  final bool hasMore;
+
+  const SyncPullResult(
+      {required this.records, required this.cursor, required this.hasMore});
+
+  factory SyncPullResult.fromJson(Map<String, dynamic> json) => SyncPullResult(
+        records: (json['records'] as List? ?? [])
+            .map((r) => SyncRecord.fromJson(r as Map<String, dynamic>))
+            .toList(),
+        cursor: (json['cursor'] as num?)?.toInt() ?? 0,
+        hasMore: json['hasMore'] as bool? ?? false,
+      );
+}
+
+/// 单条推送成功结果
+class SyncApplied {
+  final String recordId;
+  final int version;
+  final int seq;
+
+  const SyncApplied(
+      {required this.recordId, required this.version, required this.seq});
+
+  factory SyncApplied.fromJson(Map<String, dynamic> json) => SyncApplied(
+        recordId: json['record_id'] as String,
+        version: (json['version'] as num).toInt(),
+        seq: (json['seq'] as num).toInt(),
+      );
+}
+
+/// 单条冲突
+class SyncConflict {
+  final String recordId;
+  final int serverVersion;
+  final SyncRecord server;
+
+  const SyncConflict(
+      {required this.recordId,
+      required this.serverVersion,
+      required this.server});
+
+  factory SyncConflict.fromJson(Map<String, dynamic> json) => SyncConflict(
+        recordId: json['record_id'] as String,
+        serverVersion: (json['serverVersion'] as num).toInt(),
+        server:
+            SyncRecord.fromJson(json['server'] as Map<String, dynamic>),
+      );
+}
+
+/// 推送结果
+class SyncPushResult {
+  final List<SyncApplied> applied;
+  final List<SyncConflict> conflicts;
+  final int cursor;
+
+  const SyncPushResult(
+      {required this.applied,
+      required this.conflicts,
+      required this.cursor});
+
+  factory SyncPushResult.fromJson(Map<String, dynamic> json) => SyncPushResult(
+        applied: (json['applied'] as List? ?? [])
+            .map((a) => SyncApplied.fromJson(a as Map<String, dynamic>))
+            .toList(),
+        conflicts: (json['conflicts'] as List? ?? [])
+            .map((c) => SyncConflict.fromJson(c as Map<String, dynamic>))
+            .toList(),
+        cursor: (json['cursor'] as num?)?.toInt() ?? 0,
+      );
 }

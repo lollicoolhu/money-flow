@@ -34,8 +34,92 @@
 
   <title>moneyflow_flutter</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- 自愈脚本：注销历史遗留的 service worker 并清空缓存，解决老用户长期看到旧版本/旧图标的问题。
+       配合 build 时的 --pwa-strategy=none（不再注册新 SW），执行一次后不会再循环。 -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        if (regs.length === 0) return; // 已无 SW，正常加载
+        Promise.all(regs.map(function (r) { return r.unregister(); }))
+          .then(function () {
+            if (window.caches && caches.keys) {
+              return caches.keys().then(function (keys) {
+                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+              });
+            }
+          })
+          .then(function () { window.location.reload(); });
+      }).catch(function () {});
+    }
+  </script>
+
+  <style>
+    /* 启动 loading 页：系统字体（中文不会框框），橙色渐变呼应品牌 */
+    #mf-loading {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(160deg, #FF8A4C 0%, #FF7A3C 55%, #D9551F 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+        "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      transition: opacity .4s ease;
+    }
+    #mf-loading.mf-hide { opacity: 0; pointer-events: none; }
+    #mf-loading img {
+      width: 92px;
+      height: 92px;
+      border-radius: 21px;
+      box-shadow: 0 14px 44px rgba(0, 0, 0, .28);
+    }
+    #mf-loading .mf-title {
+      color: #fff;
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 22px;
+      letter-spacing: .5px;
+    }
+    #mf-loading .mf-sub {
+      color: rgba(255, 255, 255, .85);
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    #mf-loading .mf-spin {
+      margin-top: 28px;
+      width: 30px;
+      height: 30px;
+      border: 3px solid rgba(255, 255, 255, .35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: mf-rot .8s linear infinite;
+    }
+    @keyframes mf-rot { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
+  <!-- 启动 loading：盖住引擎初始化 + 字体下载期，避免中文/英文字体未就绪时的框框 -->
+  <div id="mf-loading">
+    <img src="icons/Icon-192.png" alt="MoneyFlow" />
+    <div class="mf-title">MoneyFlow</div>
+    <div class="mf-sub">正在加载资源…</div>
+    <div class="mf-spin"></div>
+  </div>
+  <script>
+    // Flutter 渲染第一帧后（此时字体已预加载就绪）淡出 loading
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('mf-loading');
+      if (!el) return;
+      // 给中文字体 fallback 留一点缓冲再淡出
+      setTimeout(function () {
+        el.classList.add('mf-hide');
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 450);
+      }, 200);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
