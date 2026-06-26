@@ -19,6 +19,7 @@
 - **阶段二（记录级同步）依然适用**：D1 同样支持 `records` 表与 `/sync` 接口，
   下文 2.x 设计不变，只是落在 D1 上而非本地 SQLite。CAS 在 D1 上为 read-then-write
   （无交互式事务），低并发可接受；记录级同步是消除竞争的最终解。
+  → **可排期的落地计划见 [`phase2-record-sync-plan.md`](./phase2-record-sync-plan.md)**。
 
 ---
 
