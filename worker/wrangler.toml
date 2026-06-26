@@ -2,6 +2,12 @@ name = "moneyflow-api"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
+# ── 自定义域名：把现有 API 域名绑到本 Worker，Flutter 前端零改动 ──
+# 要求 2010100.xyz 已托管在本 Cloudflare 账号。部署时自动签发证书 + 建 DNS。
+routes = [
+  { pattern = "iwallet.2010100.xyz", custom_domain = true }
+]
+
 # ── 静态资源：把 admin 面板挂在 Worker 根路径 / 上 ─────────────
 # admin/index.html → https://<worker>/
 # admin/app.js     → https://<worker>/app.js
