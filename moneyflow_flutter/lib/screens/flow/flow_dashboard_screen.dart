@@ -113,74 +113,59 @@ class FlowDashboardScreen extends StatelessWidget {
     final heroSize = isMobile ? 46.0 : 78.0;
     final statSize = isMobile ? 20.0 : 26.0;
 
-    final netWorthBlock = Stack(
-      clipBehavior: Clip.none,
+    final netWorthBlock = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 内容右移让出左侧竖向装饰栏
-        Padding(
-          padding: const EdgeInsets.only(left: 30),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                FlowFormat.amount(netWorth, hide: hide),
-                style: FlowType.grotesk(
-                  size: heroSize,
-                  weight: FontWeight.w700,
-                  color: c.text,
-                  letterSpacing: -heroSize * 0.035,
-                  height: 0.92,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (changePct != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 11, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: (changePct >= 0 ? c.income : c.expense)
-                            .withOpacity(c.isDark ? 0.14 : 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${changePct >= 0 ? '▲' : '▼'} ${changePct.abs().toStringAsFixed(1)}%',
-                        style: FlowType.manrope(
-                          size: 12,
-                          weight: FontWeight.w700,
-                          color: changePct >= 0 ? c.income : c.expense,
-                        ),
-                      ),
-                    ),
-                  if (changePct != null) const SizedBox(width: 8),
-                  Text(
-                    '较上月 · $monthLabel',
-                    style: FlowType.manrope(size: 13, color: c.muted),
-                  ),
-                ],
-              ),
-            ],
+        // 横向 eyebrow 小标签，压在净资产数字上方
+        Text(
+          'NET WORTH · 净资产',
+          style: FlowType.manrope(
+            size: 11,
+            weight: FontWeight.w600,
+            color: c.muted,
+            letterSpacing: 1.8,
           ),
         ),
-        // 竖向装饰文字：固定贴左、底对齐，脱离布局流
-        Positioned(
-          left: 0,
-          bottom: 10,
-          child: RotatedBox(
-            quarterTurns: 3,
-            child: Text(
-              'NET WORTH',
-              style: FlowType.manrope(
-                size: 11,
-                weight: FontWeight.w600,
-                color: c.muted,
-                letterSpacing: 11 * 0.3,
-              ),
-            ),
+        const SizedBox(height: 6),
+        Text(
+          FlowFormat.amount(netWorth, hide: hide),
+          style: FlowType.grotesk(
+            size: heroSize,
+            weight: FontWeight.w700,
+            color: c.text,
+            letterSpacing: -heroSize * 0.035,
+            height: 0.92,
           ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (changePct != null)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: (changePct >= 0 ? c.income : c.expense)
+                      .withOpacity(c.isDark ? 0.14 : 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${changePct >= 0 ? '▲' : '▼'} ${changePct.abs().toStringAsFixed(1)}%',
+                  style: FlowType.manrope(
+                    size: 12,
+                    weight: FontWeight.w700,
+                    color: changePct >= 0 ? c.income : c.expense,
+                  ),
+                ),
+              ),
+            if (changePct != null) const SizedBox(width: 8),
+            Text(
+              '较上月 · $monthLabel',
+              style: FlowType.manrope(size: 13, color: c.muted),
+            ),
+          ],
         ),
       ],
     );

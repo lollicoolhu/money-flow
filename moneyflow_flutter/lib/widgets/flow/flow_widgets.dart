@@ -1,34 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../theme/flow_theme.dart';
 
-/// Vertical editorial caption ("RESERVOIRS", "STREAM", ...) rendered bottom-up
-/// along the left edge, mirroring the design's `writing-mode:vertical-rl`.
-class FlowVerticalLabel extends StatelessWidget {
-  final String text;
-  final double fontSize;
-  const FlowVerticalLabel(this.text, {super.key, this.fontSize = 10});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = FlowColors.of(context);
-    return RotatedBox(
-      quarterTurns: 3,
-      child: Text(
-        text,
-        style: FlowType.manrope(
-          size: fontSize,
-          weight: FontWeight.w600,
-          color: c.muted,
-          letterSpacing: fontSize * 0.3,
-        ),
-      ),
-    );
-  }
-}
-
-/// Section header used by Accounts / Transactions / Ledger / More: a vertical
-/// caption beside a large title, an optional subtitle, and optional trailing
-/// action.
+/// Section header used by Accounts / Transactions / Ledger / More: a small
+/// uppercase eyebrow caption above a large title, an optional subtitle, and
+/// optional trailing action.
 class FlowSectionHeader extends StatelessWidget {
   final String caption;
   final String title;
@@ -45,59 +20,57 @@ class FlowSectionHeader extends StatelessWidget {
     this.titleSize = 40,
   });
 
-  // 左侧竖向装饰栏的固定宽度。竖排文字脱离正常布局流（用 Stack 定位），
-  // 因此 caption 再长也不会撑高表头、不会把右侧标题/内容往下推。
-  static const double _railWidth = 24;
-
   @override
   Widget build(BuildContext context) {
     final c = FlowColors.of(context);
-    return Stack(
-      clipBehavior: Clip.none,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // 内容：标题 + 副标题 + 可选 trailing，整体右移让出左侧装饰栏
-        Padding(
-          padding: const EdgeInsets.only(left: _railWidth),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: FlowType.grotesk(
-                        size: titleSize,
-                        weight: FontWeight.w700,
-                        color: c.text,
-                        letterSpacing: -titleSize * 0.02,
-                      ),
-                    ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle!,
-                        style: FlowType.manrope(size: 13, color: c.muted),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (trailing != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2, left: 8),
-                  child: trailing!,
-                ),
-            ],
+        // 横向 eyebrow 小标签（大写，压在大标题上方）
+        Text(
+          caption,
+          style: FlowType.manrope(
+            size: 11,
+            weight: FontWeight.w600,
+            color: c.muted,
+            letterSpacing: 1.8,
           ),
         ),
-        // 竖向装饰文字：固定贴左、底对齐，脱离布局流（过长则向上溢出，不影响内容）
-        Positioned(
-          left: 0,
-          bottom: 2,
-          child: FlowVerticalLabel(caption),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: FlowType.grotesk(
+                      size: titleSize,
+                      weight: FontWeight.w700,
+                      color: c.text,
+                      letterSpacing: -titleSize * 0.02,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle!,
+                      style: FlowType.manrope(size: 13, color: c.muted),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (trailing != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2, left: 8),
+                child: trailing!,
+              ),
+          ],
         ),
       ],
     );
