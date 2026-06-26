@@ -8,12 +8,12 @@ routes = [
   { pattern = "iwallet.2010100.xyz", custom_domain = true }
 ]
 
-# ── 静态资源：把 admin 面板挂在 Worker 根路径 / 上 ─────────────
-# admin/index.html → https://<worker>/
-# admin/app.js     → https://<worker>/app.js
-# /api/* 不是文件，会回落到下面的 Worker 脚本处理
+# ── 静态资源：单域名统一伺服（运行 assemble.sh 生成 public/）──
+#   /        → Flutter web（public/index.html ...）
+#   /cfg     → Admin 后台（public/cfg/index.html）
+#   /api/*   → 不是文件，回落到 Worker 脚本（Hono）处理
 [assets]
-directory = "../admin"
+directory = "./public"
 
 # ── D1 数据库绑定 ──────────────────────────────────────────────
 # 运行 `wrangler d1 create moneyflow` 后，把输出的 database_id 填到这里

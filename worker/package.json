@@ -5,8 +5,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "assemble": "bash assemble.sh",
+    "dev": "bash assemble.sh && wrangler dev",
+    "deploy": "bash assemble.sh && wrangler deploy",
     "d1:schema": "wrangler d1 execute moneyflow --file=./schema.sql",
     "d1:schema:remote": "wrangler d1 execute moneyflow --remote --file=./schema.sql",
     "d1:data:remote": "wrangler d1 execute moneyflow --remote --file=./migrations/d1-data.sql",

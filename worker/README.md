@@ -1,11 +1,17 @@
-# MoneyFlow on Cloudflare（Workers + D1 + Pages）
+# MoneyFlow on Cloudflare（单 Worker：Web + Admin + API + D1）
 
-把 MoneyFlow 全栈部署到 Cloudflare：
-- **后端 API** → Cloudflare Workers（Hono）+ D1（托管 SQLite）
-- **Admin 面板** → 同一个 Worker 以静态资源伺服（与 API 同源）
-- **Flutter 前端** → Cloudflare Pages
+把 MoneyFlow 全栈部署到**一个** Cloudflare Worker，同一域名下：
 
-API 路由 / 请求 / 响应结构与原 Express 版本完全一致，Flutter 客户端无需改动。
+| 路径 | 内容 | 来源 |
+|------|------|------|
+| `/` | Flutter web 前端 | `public/`（由 `assemble.sh` 从 `moneyflow_flutter/build/web` 复制） |
+| `/cfg` | Admin 后台 | `public/cfg/`（从 `admin/` 复制） |
+| `/api/*` | API | Worker 脚本（Hono）+ D1 |
+
+线上：`https://iwallet.2010100.xyz`（`/` 应用、`/cfg` 后台、`/api` 接口）。
+API 路由 / 请求 / 响应结构与原 Express 版本一致，Flutter 客户端无需改动。
+
+> 静态资源由 `assemble.sh` 组装到 `public/`（已 gitignore）。`npm run deploy` / `npm run dev` 会自动先组装。
 
 ---
 
@@ -49,51 +55,46 @@ cd ../worker && npx wrangler d1 execute moneyflow --remote --file=./migrations/d
 
 > 此后日常备份/迁移都走「导出 JSON → 恢复 JSON」，不再涉及任何外部数据库。
 
-### 5. 部署 Worker
+### 5. 构建前端并部署 Worker
 ```bash
-npx wrangler deploy
+# 先构建 Flutter web（产物供 assemble.sh 取用）
+cd ../moneyflow_flutter && flutter build web --release
+
+# 回到 worker/ 部署（npm run deploy 会先跑 assemble.sh 组装 public/）
+cd ../worker && npm run deploy
 ```
-部署后得到地址 `https://moneyflow-api.<你的子域>.workers.dev`：
-- **API**：`https://moneyflow-api.<子域>.workers.dev/api/...`
-- **Admin 面板**：`https://moneyflow-api.<子域>.workers.dev/`（根路径直接打开）
+部署后：
+- `https://moneyflow-api.<你的子域>.workers.dev/` → Flutter web
+- `.../cfg` → Admin 后台
+- `.../api/...` → API
 
 ### 6.（推荐）绑定自定义域名 → Flutter 零改动
-在 Cloudflare 控制台给该 Worker 绑定你现有的 API 域名（如 `iwallet.2010100.xyz`）。
-这样 Flutter 默认的服务器地址不变，**前端无需任何改动**即可切到 Cloudflare 后端。
+在 Cloudflare 控制台或 `wrangler.toml` 的 `routes` 给该 Worker 绑定你现有域名
+（如 `iwallet.2010100.xyz`）。前端默认 API 地址 `https://iwallet.2010100.xyz/api`
+与该域名同源，**无需任何改动**。
+
+> 单域名整站都在这个 Worker 上：`/` 应用、`/cfg` 后台、`/api` 接口。
+> 不需要 Cloudflare Pages，也不需要额外的前端域名。
 
 ---
 
-## 二、前端：Flutter → Cloudflare Pages
-
-```bash
-cd ../moneyflow_flutter
-flutter build web --release
-npx wrangler pages deploy build/web --project-name moneyflow-web
-```
-得到 `https://moneyflow-web.pages.dev`。
-
-**后端地址配置**（二选一）：
-- 给 Worker 绑了自定义域名 → 无需改动，开箱即用
-- 用 workers.dev 地址 → 在 App 登录页的「服务器设置」里填入 `https://moneyflow-api.<子域>.workers.dev/api`
-
----
-
-## 三、本地开发
+## 二、本地开发
 
 ```bash
 cd worker
 npx wrangler d1 execute moneyflow --local --file=./schema.sql      # 初始化本地 D1
 # 可选：导入数据  npx wrangler d1 execute moneyflow --local --file=./migrations/d1-data.sql
-npx wrangler dev --local                                          # http://localhost:8787
+npm run dev                                                        # 先组装 public/ 再起 http://localhost:8787
 ```
+- Web：`http://localhost:8787/`
+- Admin：`http://localhost:8787/cfg`
 - API：`http://localhost:8787/api/...`
-- Admin：`http://localhost:8787/`
 
 ---
 
-## 四、备份与运维
+## 三、备份与运维
 
-Admin 面板「数据库管理」页支持：
+打开 `https://iwallet.2010100.xyz/cfg` → 数据库管理，支持：
 - **导出 JSON 备份**（`GET /api/admin/db/dump`）
 - **从 JSON 恢复**（`POST /api/admin/db/restore`，幂等 UPSERT）
 
