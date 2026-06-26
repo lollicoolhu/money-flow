@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "moneyflow-web-built",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd moneyflow_flutter/build/web && python3 -m http.server 8096"],
+      "port": 8096
+    },
+    {
       "name": "moneyflow-admin",
       "runtimeExecutable": "bash",
       "runtimeArgs": ["-c", "cd server && DB_PATH=./data/moneyflow.db node server.js"],

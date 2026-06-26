@@ -20,6 +20,11 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
 
+  <!-- 状态栏/地址栏颜色：默认橙色呼应启动 loading；加载完成后由 App 实际主题动态设置
+       （见 lib/utils/web_status_bar_web.dart）。不用 prefers-color-scheme，避免状态栏
+       跟随系统深浅色而与 App 内选定主题不一致。 -->
+  <meta name="theme-color" id="mf-theme-color" content="#FF8A4C">
+
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -28,9 +33,6 @@
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3761645014541389"
-     crossorigin="anonymous"></script>
 
   <title>moneyflow_flutter</title>
   <link rel="manifest" href="manifest.json">

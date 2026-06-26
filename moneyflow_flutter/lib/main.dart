@@ -7,6 +7,7 @@ import 'screens/flow/flow_home_screen.dart';
 import 'screens/pin_screen.dart';
 import 'services/pin_service.dart';
 import 'theme/flow_theme.dart';
+import 'utils/web_status_bar.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,6 +27,10 @@ Future<void> main() async {
 
   runApp(const MyApp());
 }
+
+/// Color → "#RRGGBB"，供 web 状态栏 meta 使用。
+String _hexColor(Color c) =>
+    '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -58,6 +63,13 @@ class MyApp extends StatelessWidget {
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: themeMode,
+            builder: (context, child) {
+              // Web：状态栏/地址栏颜色跟随 App 实际解析后的主题底色
+              // （themeMode==system 时由这里得到真实生效的亮/暗），
+              // 修复浅色主题下状态栏仍为深色、以及与系统深浅色不一致的问题。
+              setWebStatusBarColor(_hexColor(Theme.of(context).scaffoldBackgroundColor));
+              return child ?? const SizedBox.shrink();
+            },
             home: const SplashScreen(),
           );
         },
