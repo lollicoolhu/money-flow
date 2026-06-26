@@ -14,7 +14,7 @@ directory = "../admin"
 [[d1_databases]]
 binding = "DB"
 database_name = "moneyflow"
-database_id = "REPLACE_WITH_d1_create_OUTPUT"
+database_id = "0c090942-d4b6-4017-8a79-f28d8103eb22"
 
 # ── 环境变量 ──────────────────────────────────────────────────
 [vars]
