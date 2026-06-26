@@ -2,3 +2,9 @@ node_modules/
 .env
 *.log
 .DS_Store
+
+# SQLite 数据库文件（包含用户数据，不入库）
+data/
+*.db
+*.db-wal
+*.db-shm
