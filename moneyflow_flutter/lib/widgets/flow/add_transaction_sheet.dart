@@ -12,9 +12,11 @@ import '../../utils/flow_format.dart';
 /// pickers. Mirrors the design's add modal, extended with account selection so
 /// records persist against a real account.
 class AddTransactionSheet extends StatefulWidget {
-  const AddTransactionSheet({super.key});
+  /// 传入已有交易则进入编辑模式（查看 / 修改 / 删除）。
+  final Transaction? existing;
+  const AddTransactionSheet({super.key, this.existing});
 
-  static const _systemCats = {'坏账/差额调整', '余额同步', '金额修正'};
+  static const _systemCats = {'坏账/差额调整', '余额同步', '金额修正', '余额修正'};
 
   @override
   State<AddTransactionSheet> createState() => _AddTransactionSheetState();
@@ -26,6 +28,28 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   String? _category;
   String? _accountId;
   String? _toAccountId;
+
+  bool get _isEdit => widget.existing != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final ex = widget.existing;
+    if (ex != null) {
+      _type = ex.type == TransactionType.income
+          ? 'income'
+          : ex.type == TransactionType.transfer
+              ? 'transfer'
+              : 'expense';
+      _amount = _fmtAmount(ex.amount);
+      _category = ex.category;
+      _accountId = ex.accountId;
+      _toAccountId = ex.toAccountId;
+    }
+  }
+
+  String _fmtAmount(double v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
   void _press(String k) {
     var a = _amount;
@@ -84,17 +108,58 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
       category = _category ?? (cats.isNotEmpty ? cats.first : '其他');
     }
 
-    p.addTransaction(Transaction(
-      id: const Uuid().v4(),
-      accountId: accountId,
-      toAccountId: toAccountId,
-      type: type,
-      amount: amount,
-      category: category,
-      date: DateTime.now(),
-      note: '',
-    ));
+    if (_isEdit) {
+      p.updateTransaction(widget.existing!.id, {
+        'type': _type,
+        'accountId': accountId,
+        'toAccountId': toAccountId,
+        'amount': amount,
+        'category': category,
+        'date': widget.existing!.date.toIso8601String(),
+        'note': widget.existing!.note,
+      });
+    } else {
+      p.addTransaction(Transaction(
+        id: const Uuid().v4(),
+        accountId: accountId,
+        toAccountId: toAccountId,
+        type: type,
+        amount: amount,
+        category: category,
+        date: DateTime.now(),
+        note: '',
+      ));
+    }
     Navigator.of(context).pop();
+  }
+
+  Future<void> _delete(AppProvider p) async {
+    final c = FlowColors.of(context);
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.surface,
+        title: Text('删除这笔记录？',
+            style: FlowType.manrope(
+                size: 16, weight: FontWeight.w700, color: c.text)),
+        content: Text('删除后将从流水中移除，并回滚对账户余额的影响。',
+            style: FlowType.manrope(size: 13, color: c.muted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('取消', style: TextStyle(color: c.text2)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('删除', style: TextStyle(color: c.expense)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      p.deleteTransaction(widget.existing!.id);
+      if (mounted) Navigator.of(context).pop();
+    }
   }
 
   void _toast(String msg) {
@@ -132,7 +197,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('记一笔',
+                  Text(_isEdit ? '编辑记录' : '记一笔',
                       style: FlowType.manrope(
                           size: 17, weight: FontWeight.w700, color: c.text)),
                   GestureDetector(
@@ -196,21 +261,52 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
               // keypad
               _keypad(c),
               const SizedBox(height: 14),
-              GestureDetector(
-                onTap: () => _save(p, c),
-                child: Container(
-                  alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [c.accent, c.accent2]),
-                    borderRadius: BorderRadius.circular(15),
+              Row(
+                children: [
+                  if (_isEdit) ...[
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => _delete(p),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          decoration: BoxDecoration(
+                            color: c.expense.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(15),
+                            border:
+                                Border.all(color: c.expense.withOpacity(0.3)),
+                          ),
+                          child: Text('删除',
+                              style: FlowType.manrope(
+                                  size: 15,
+                                  weight: FontWeight.w700,
+                                  color: c.expense)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    flex: 2,
+                    child: GestureDetector(
+                      onTap: () => _save(p, c),
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        decoration: BoxDecoration(
+                          gradient:
+                              LinearGradient(colors: [c.accent, c.accent2]),
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                        child: Text(_isEdit ? '保存修改' : '保存记录',
+                            style: FlowType.manrope(
+                                size: 15,
+                                weight: FontWeight.w700,
+                                color: Colors.white)),
+                      ),
+                    ),
                   ),
-                  child: Text('保存记录',
-                      style: FlowType.manrope(
-                          size: 15,
-                          weight: FontWeight.w700,
-                          color: Colors.white)),
-                ),
+                ],
               ),
             ],
           ),

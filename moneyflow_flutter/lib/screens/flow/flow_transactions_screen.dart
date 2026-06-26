@@ -6,6 +6,7 @@ import '../../models/transaction_type.dart';
 import '../../theme/flow_theme.dart';
 import '../../utils/flow_format.dart';
 import '../../widgets/flow/flow_widgets.dart';
+import '../../widgets/flow/add_transaction_sheet.dart';
 
 class FlowTransactionsScreen extends StatelessWidget {
   const FlowTransactionsScreen({super.key});
@@ -236,25 +237,35 @@ class _TxRow extends StatelessWidget {
       amtColor = c.blue;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: c.surface,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => AddTransactionSheet(existing: tx),
+        ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: dotColor.withOpacity(0.16),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Text(meta.icon, style: const TextStyle(fontSize: 15)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: c.border),
           ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: dotColor.withOpacity(0.16),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(meta.icon, style: const TextStyle(fontSize: 15)),
+              ),
           const SizedBox(width: 13),
           Expanded(
             child: Column(
@@ -276,11 +287,13 @@ class _TxRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Text(amountStr,
-              style: FlowType.grotesk(
-                  size: 16, weight: FontWeight.w700, color: amtColor)),
-        ],
+              const SizedBox(width: 10),
+              Text(amountStr,
+                  style: FlowType.grotesk(
+                      size: 16, weight: FontWeight.w700, color: amtColor)),
+            ],
+          ),
+        ),
       ),
     );
   }

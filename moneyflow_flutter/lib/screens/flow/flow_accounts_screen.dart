@@ -7,6 +7,7 @@ import '../../constants.dart';
 import '../../theme/flow_theme.dart';
 import '../../utils/flow_format.dart';
 import '../../widgets/flow/flow_widgets.dart';
+import '../../widgets/flow/password_prompt.dart';
 
 class FlowAccountsScreen extends StatelessWidget {
   const FlowAccountsScreen({super.key});
@@ -283,19 +284,33 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     final provider = context.read<AppProvider>();
     final name = _name.text.trim();
     if (name.isEmpty) return;
     final balance = double.tryParse(_balance.text.trim()) ?? 0;
+
     if (_isEdit) {
-      provider.updateAccount(widget.account!.id, {
+      final acc = widget.account!;
+      final balanceChanged = (balance - acc.balance).abs() > 0.001;
+      // 改余额属敏感操作：需密码校验，且差额记入流水（替代月底反推矫正）
+      if (balanceChanged) {
+        final ok = await requirePassword(context,
+            title: '修改余额', subtitle: '修改账户余额需要验证登录密码');
+        if (!ok) return;
+      }
+      // 资料字段（名称/类型/颜色）直接更新，不动余额
+      provider.updateAccount(acc.id, {
         'name': name,
         'type': _type,
-        'balance': balance,
         'color': _color,
       });
+      // 余额变动通过 adjustment 流水记录落地
+      if (balanceChanged) {
+        provider.adjustBalance(acc.id, balance, note: '手动修改余额');
+      }
     } else {
+      // 新账户的初始余额视为开户余额，无需密码 / 流水
       provider.addAccount(Account(
         id: const Uuid().v4(),
         name: name,
@@ -304,12 +319,16 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
         color: _color,
       ));
     }
-    Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop();
   }
 
-  void _delete() {
+  Future<void> _delete() async {
+    final ok = await requirePassword(context,
+        title: '删除账户', subtitle: '删除账户及其流水需要验证登录密码');
+    if (!ok) return;
+    if (!mounted) return;
     context.read<AppProvider>().deleteAccount(widget.account!.id);
-    Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override

@@ -97,8 +97,14 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
           Positioned(
             left: 0,
             right: 0,
-            bottom: 22,
-            child: Center(child: _dock(c, isMobile)),
+            bottom: isMobile ? 14 : 22,
+            // 手机：两侧留间距并占满宽度；桌面：居中紧凑
+            child: isMobile
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: _dock(c, true),
+                  )
+                : Center(child: _dock(c, false)),
           ),
         ],
       ),
@@ -128,22 +134,7 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
             ),
             child: const Icon(Icons.show_chart, size: 17, color: Colors.white),
           ),
-          const SizedBox(width: 11),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text('现金流',
-                  style: FlowType.grotesk(
-                      size: 17,
-                      weight: FontWeight.w700,
-                      color: c.text,
-                      letterSpacing: -0.17)),
-              const SizedBox(width: 6),
-              Text('MoneyFlow',
-                  style: FlowType.manrope(size: 13, color: c.muted)),
-            ],
-          ),
+          // 页面各自已有大标题，顶栏不再重复标题，仅保留品牌图标与操作按钮
           const Spacer(),
           _iconButton(
             c,
@@ -184,7 +175,43 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
   }
 
   Widget _dock(FlowColors c, bool isMobile) {
-    final gap = isMobile ? 4.0 : 10.0;
+    final Widget row;
+    if (isMobile) {
+      // 手机：占满宽度，导航项均分，＋按钮固定居中
+      Widget nav(IconData icon, String label, int index) =>
+          Expanded(child: Center(child: _navButton(c, true, icon, label, index)));
+      row = Row(
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          nav(Icons.show_chart, '总览', 0),
+          nav(Icons.account_balance_wallet_outlined, '账户', 1),
+          _addButton(c),
+          nav(Icons.receipt_long_outlined, '流水', 2),
+          nav(Icons.menu_book_outlined, '账本', 3),
+          nav(Icons.more_horiz, '更多', 4),
+        ],
+      );
+    } else {
+      const gap = 10.0;
+      row = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _navButton(c, false, Icons.show_chart, '总览', 0),
+          const SizedBox(width: gap),
+          _navButton(
+              c, false, Icons.account_balance_wallet_outlined, '账户', 1),
+          const SizedBox(width: gap),
+          _addButton(c),
+          const SizedBox(width: gap),
+          _navButton(c, false, Icons.receipt_long_outlined, '流水', 2),
+          const SizedBox(width: gap),
+          _navButton(c, false, Icons.menu_book_outlined, '账本', 3),
+          const SizedBox(width: gap),
+          _navButton(c, false, Icons.more_horiz, '更多', 4),
+        ],
+      );
+    }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(999),
       child: BackdropFilter(
@@ -203,23 +230,7 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
               ),
             ],
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _navButton(c, isMobile, Icons.show_chart, '总览', 0),
-              SizedBox(width: gap),
-              _navButton(c, isMobile, Icons.account_balance_wallet_outlined,
-                  '账户', 1),
-              SizedBox(width: gap),
-              _addButton(c),
-              SizedBox(width: gap),
-              _navButton(c, isMobile, Icons.receipt_long_outlined, '流水', 2),
-              SizedBox(width: gap),
-              _navButton(c, isMobile, Icons.menu_book_outlined, '账本', 3),
-              SizedBox(width: gap),
-              _navButton(c, isMobile, Icons.more_horiz, '更多', 4),
-            ],
-          ),
+          child: row,
         ),
       ),
     );
@@ -232,7 +243,7 @@ class _FlowHomeScreenState extends State<FlowHomeScreen>
       onTap: () => setState(() => _index = index),
       child: Container(
         padding: EdgeInsets.symmetric(
-            horizontal: isMobile ? 14 : 30, vertical: isMobile ? 8 : 10),
+            horizontal: isMobile ? 8 : 30, vertical: isMobile ? 8 : 10),
         decoration: BoxDecoration(
           color: on ? c.accentSoft : Colors.transparent,
           borderRadius: BorderRadius.circular(999),

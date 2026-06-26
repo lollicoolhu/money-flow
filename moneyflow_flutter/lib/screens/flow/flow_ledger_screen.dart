@@ -38,7 +38,7 @@ class FlowLedgerScreen extends StatelessWidget {
         FlowSectionHeader(
           caption: 'LEDGER',
           title: '校正账本',
-          subtitle: '余额校正 · 坏账 · 手动修正的差额追溯',
+          subtitle: '手动修改账户余额产生的差额，逐笔可追溯',
           titleSize: isMobile ? 28 : 40,
         ),
         const SizedBox(height: 26),
@@ -122,7 +122,7 @@ class FlowLedgerScreen extends StatelessWidget {
             const SizedBox(height: 12),
             Text('暂无校正记录', style: FlowType.manrope(size: 15, color: c.text2)),
             const SizedBox(height: 4),
-            Text('账户余额对账产生的差额会记录在这里',
+            Text('在账户页修改余额时，差额会记录在这里',
                 style: FlowType.manrope(size: 12, color: c.muted)),
           ],
         ),

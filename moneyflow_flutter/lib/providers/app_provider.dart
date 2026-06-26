@@ -536,6 +536,39 @@ class AppProvider with ChangeNotifier {
     _schedulePush();
   }
 
+  /// 手动调整账户余额：生成一条 adjustment 流水记录（差额），并据此更新余额。
+  /// 替代旧的月底反推矫正——余额变动在流水/账本里显式可追溯。
+  void adjustBalance(String accountId, double newBalance, {String note = ''}) {
+    final index = _accounts.indexWhere((a) => a.id == accountId);
+    if (index == -1) return;
+    final acc = _accounts[index];
+    final delta = double.parse((newBalance - acc.balance).toStringAsFixed(2));
+    if (delta == 0) return;
+    addTransaction(Transaction(
+      id: const Uuid().v4(),
+      accountId: accountId,
+      type: TransactionType.adjustment,
+      amount: delta,
+      category: '余额修正',
+      date: DateTime.now(),
+      note: note.isEmpty ? '手动修改余额' : note,
+    ));
+  }
+
+  /// 校验当前登录用户密码（敏感操作：改余额 / 删账户）。
+  /// 用同样的 PBKDF2 派生比对 session key，无需明文存储密码。
+  Future<bool> verifyPassword(String password) async {
+    final user = _currentUser;
+    final sessionKey = _sessionKey;
+    if (user == null || sessionKey == null) return false;
+    try {
+      final key = await EncryptionService.deriveKey(password, user.salt);
+      return key == sessionKey;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     _pushDebounce?.cancel();
     _pushDebounce = null;

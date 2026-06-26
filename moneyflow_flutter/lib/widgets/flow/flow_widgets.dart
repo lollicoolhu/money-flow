@@ -6,7 +6,7 @@ import '../../theme/flow_theme.dart';
 class FlowVerticalLabel extends StatelessWidget {
   final String text;
   final double fontSize;
-  const FlowVerticalLabel(this.text, {super.key, this.fontSize = 11});
+  const FlowVerticalLabel(this.text, {super.key, this.fontSize = 10});
 
   @override
   Widget build(BuildContext context) {
@@ -45,45 +45,60 @@ class FlowSectionHeader extends StatelessWidget {
     this.titleSize = 40,
   });
 
+  // 左侧竖向装饰栏的固定宽度。竖排文字脱离正常布局流（用 Stack 定位），
+  // 因此 caption 再长也不会撑高表头、不会把右侧标题/内容往下推。
+  static const double _railWidth = 24;
+
   @override
   Widget build(BuildContext context) {
     final c = FlowColors.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
+        // 内容：标题 + 副标题 + 可选 trailing，整体右移让出左侧装饰栏
         Padding(
-          padding: const EdgeInsets.only(right: 14, bottom: 2),
-          child: FlowVerticalLabel(caption),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+          padding: const EdgeInsets.only(left: _railWidth),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                title,
-                style: FlowType.grotesk(
-                  size: titleSize,
-                  weight: FontWeight.w700,
-                  color: c.text,
-                  letterSpacing: -titleSize * 0.02,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: FlowType.grotesk(
+                        size: titleSize,
+                        weight: FontWeight.w700,
+                        color: c.text,
+                        letterSpacing: -titleSize * 0.02,
+                      ),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle!,
+                        style: FlowType.manrope(size: 13, color: c.muted),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  subtitle!,
-                  style: FlowType.manrope(size: 13, color: c.muted),
+              if (trailing != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2, left: 8),
+                  child: trailing!,
                 ),
-              ],
             ],
           ),
         ),
-        if (trailing != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2, left: 8),
-            child: trailing!,
-          ),
+        // 竖向装饰文字：固定贴左、底对齐，脱离布局流（过长则向上溢出，不影响内容）
+        Positioned(
+          left: 0,
+          bottom: 2,
+          child: FlowVerticalLabel(caption),
+        ),
       ],
     );
   }
