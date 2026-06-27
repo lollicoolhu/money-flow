@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -63,6 +64,7 @@ class MyApp extends StatelessWidget {
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: themeMode,
+            scrollBehavior: AppScrollBehavior(),
             builder: (context, child) {
               // Web：状态栏/地址栏颜色跟随 App 实际解析后的主题底色
               // （themeMode==system 时由这里得到真实生效的亮/暗），
@@ -173,3 +175,14 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 }
+
+class AppScrollBehavior extends MaterialScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+}
+

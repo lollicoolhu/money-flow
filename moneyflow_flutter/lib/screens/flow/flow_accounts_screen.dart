@@ -3,11 +3,13 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../providers/app_provider.dart';
 import '../../models/account.dart';
+import '../../models/transaction.dart';
 import '../../constants.dart';
 import '../../theme/flow_theme.dart';
 import '../../utils/flow_format.dart';
 import '../../widgets/flow/flow_widgets.dart';
 import '../../widgets/flow/password_prompt.dart';
+import '../../services/database_service.dart';
 
 class FlowAccountsScreen extends StatelessWidget {
   const FlowAccountsScreen({super.key});
@@ -261,8 +263,21 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
   late final TextEditingController _balance;
   late String _type;
   late String _color;
+  late final TextEditingController _password;
+  DateTime? _selectedMonth;
+  String? _passwordError;
+  bool _requirePasswordForDelete = false;
 
   bool get _isEdit => widget.account != null;
+
+  bool get _balanceChanged {
+    if (!_isEdit) return false;
+    final balanceText = _balance.text.trim();
+    if (balanceText.isEmpty) return false;
+    final balance = double.tryParse(balanceText) ?? 0;
+    final acc = widget.account!;
+    return (balance - acc.balance).abs() > 0.001;
+  }
 
   @override
   void initState() {
@@ -273,12 +288,51 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
         text: a != null ? a.balance.toStringAsFixed(2) : '');
     _type = a?.type ?? AppConstants.accountTypes.first;
     _color = a?.color ?? AppConstants.colors.first;
+    _password = TextEditingController();
+    
+    // 初始化选中的调账月份：默认为最新流水交易月份或当前月
+    final provider = Provider.of<AppProvider>(context, listen: false);
+    if (a != null) {
+      final accountTxs = provider.transactions
+          .where((t) => t.accountId == a.id || t.toAccountId == a.id)
+          .toList();
+      if (accountTxs.isNotEmpty) {
+        final sortedTxs = List<Transaction>.from(accountTxs);
+        sortedTxs.sort((a, b) => b.date.compareTo(a.date));
+        final latestTxDate = sortedTxs.first.date;
+        _selectedMonth = DateTime(latestTxDate.year, latestTxDate.month, 1);
+      } else {
+        _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+      }
+    } else {
+      _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+    }
+
+    _balance.addListener(_onBalanceChanged);
+    _password.addListener(_onPasswordChanged);
+  }
+
+  void _onBalanceChanged() {
+    setState(() {
+      _passwordError = null;
+    });
+  }
+
+  void _onPasswordChanged() {
+    if (_passwordError != null) {
+      setState(() {
+        _passwordError = null;
+      });
+    }
   }
 
   @override
   void dispose() {
+    _balance.removeListener(_onBalanceChanged);
+    _password.removeListener(_onPasswordChanged);
     _name.dispose();
     _balance.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -291,12 +345,22 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
     if (_isEdit) {
       final acc = widget.account!;
       final balanceChanged = (balance - acc.balance).abs() > 0.001;
-      // 改余额属敏感操作：需密码校验，且差额记入流水（替代月底反推矫正）
+      
       if (balanceChanged) {
-        final ok = await requirePassword(context,
-            title: '修改余额', subtitle: '修改账户余额需要验证登录密码');
-        if (!ok) return;
+        if (!DatabaseService.isMock) {
+          final pwd = _password.text;
+          if (pwd.isEmpty) {
+            setState(() => _passwordError = '请输入密码以确认修改余额');
+            return;
+          }
+          final ok = await provider.verifyPassword(pwd);
+          if (!ok) {
+            setState(() => _passwordError = '密码错误，请重新输入');
+            return;
+          }
+        }
       }
+
       // 资料字段（名称/类型/颜色）直接更新，不动余额
       provider.updateAccount(acc.id, {
         'name': name,
@@ -305,7 +369,9 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
       });
       // 余额变动通过 adjustment 流水记录落地
       if (balanceChanged) {
-        provider.adjustBalance(acc.id, balance, note: '手动修改余额');
+        final month = _selectedMonth ?? DateTime.now();
+        final adjustmentDate = DateTime(month.year, month.month + 1, 0);
+        provider.adjustBalance(acc.id, balance, note: '手动修改余额', date: adjustmentDate);
       }
     } else {
       // 新账户的初始余额视为开户余额，无需密码 / 流水
@@ -321,12 +387,37 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
   }
 
   Future<void> _delete() async {
-    final ok = await requirePassword(context,
-        title: '删除账户', subtitle: '删除账户及其流水需要验证登录密码');
-    if (!ok) return;
+    if (DatabaseService.isMock) {
+      context.read<AppProvider>().deleteAccount(widget.account!.id);
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+
+    final isPasswordVisible = _balanceChanged || _requirePasswordForDelete;
+    if (!isPasswordVisible) {
+      setState(() {
+        _requirePasswordForDelete = true;
+        _passwordError = '请输入登录密码以确认删除该账户';
+      });
+      return;
+    }
+
+    final pwd = _password.text;
+    if (pwd.isEmpty) {
+      setState(() => _passwordError = '请输入密码以确认删除该账户');
+      return;
+    }
+
+    final provider = context.read<AppProvider>();
+    final ok = await provider.verifyPassword(pwd);
+    if (!ok) {
+      setState(() => _passwordError = '密码错误，请重新输入');
+      return;
+    }
+
     if (!mounted) return;
-    context.read<AppProvider>().deleteAccount(widget.account!.id);
-    if (mounted) Navigator.of(context).pop();
+    provider.deleteAccount(widget.account!.id);
+    Navigator.of(context).pop();
   }
 
   @override
@@ -363,6 +454,28 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
             _field(c, _balance, '当前余额', '0.00',
                 keyboard:
                     const TextInputType.numberWithOptions(decimal: true, signed: true)),
+            if (_balanceChanged || _requirePasswordForDelete) ...[
+              const SizedBox(height: 12),
+              Builder(builder: (context) {
+                final provider = context.read<AppProvider>();
+                final acc = widget.account!;
+                final hasNoRecords = provider.transactions
+                    .where((t) => t.accountId == acc.id || t.toAccountId == acc.id)
+                    .isEmpty;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_balanceChanged) ...[
+                      _monthPickerField(c),
+                      const SizedBox(height: 12),
+                    ],
+                    if (!DatabaseService.isMock) ...[
+                      _passwordField(c),
+                    ],
+                  ],
+                );
+              }),
+            ],
             const SizedBox(height: 16),
             Text('账户类型',
                 style: FlowType.manrope(size: 12, color: c.muted)),
@@ -406,7 +519,7 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
               children: [
                 if (_isEdit) ...[
                   Expanded(
-                    child: _secondaryBtn(c, '删除', c.expense, _delete),
+                    child: _secondaryBtn(c, _requirePasswordForDelete ? '确认删除' : '删除', c.expense, _delete),
                   ),
                   const SizedBox(width: 12),
                 ],
@@ -528,6 +641,182 @@ class _AccountEditorSheetState extends State<_AccountEditorSheet> {
             style: FlowType.manrope(
                 size: 15, weight: FontWeight.w700, color: color)),
       ),
+    );
+  }
+
+  Widget _passwordField(FlowColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('验证密码', style: FlowType.manrope(size: 12, color: c.muted)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: _password,
+          obscureText: true,
+          style: FlowType.manrope(size: 15, color: c.text),
+          decoration: InputDecoration(
+            hintText: '请输入登录密码以确认修改余额',
+            hintStyle: FlowType.manrope(size: 15, color: c.muted),
+            errorText: _passwordError,
+            filled: true,
+            fillColor: c.isDark ? const Color(0xFF2B202F) : const Color(0xFFFAF1FC),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.violet.withOpacity(0.4)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.violet.withOpacity(0.4)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: c.violet),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _monthPickerField(FlowColors c) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('选择调账所属月份', style: FlowType.manrope(size: 12, color: c.muted)),
+        const SizedBox(height: 6),
+        InkWell(
+          onTap: () => _showMonthPicker(context),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: c.border),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _selectedMonth != null
+                      ? '${_selectedMonth!.year}年${_selectedMonth!.month}月'
+                      : '选择月份',
+                  style: FlowType.manrope(size: 15, color: c.text),
+                ),
+                Icon(Icons.calendar_today, size: 16, color: c.muted),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showMonthPicker(BuildContext context) async {
+    final theme = Theme.of(context);
+    final c = FlowColors.of(context);
+    DateTime tempMonth = _selectedMonth ?? DateTime.now();
+
+    await showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          backgroundColor: c.surface,
+          title: Text('选择结算月份',
+              style: FlowType.manrope(
+                  size: 17, weight: FontWeight.w700, color: c.text)),
+          content: SizedBox(
+            height: 300,
+            width: 300,
+            child: StatefulBuilder(
+              builder: (context, setDialogState) {
+                final btnBg = c.surface2;
+                final borderColor = c.border;
+                final textColor = c.text;
+                return Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          icon: Icon(Icons.chevron_left, color: c.text),
+                          onPressed: () {
+                            setDialogState(() {
+                              tempMonth = DateTime(tempMonth.year - 1, tempMonth.month, 1);
+                            });
+                          },
+                        ),
+                        Text(
+                          '${tempMonth.year}年',
+                          style: FlowType.manrope(
+                            size: 20,
+                            weight: FontWeight.w700,
+                            color: c.text,
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.chevron_right, color: c.text),
+                          onPressed: () {
+                            setDialogState(() {
+                              tempMonth = DateTime(tempMonth.year + 1, tempMonth.month, 1);
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: GridView.builder(
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          childAspectRatio: 2,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                        ),
+                        itemCount: 12,
+                        itemBuilder: (context, index) {
+                          final month = index + 1;
+                          final isSelected = month == tempMonth.month;
+
+                          return InkWell(
+                            onTap: () {
+                              setState(() {
+                                _selectedMonth = DateTime(tempMonth.year, month, 1);
+                              });
+                              Navigator.pop(context);
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: isSelected ? c.accent : btnBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isSelected ? c.accent : borderColor,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  '$month月',
+                                  style: FlowType.manrope(
+                                    size: 15,
+                                    weight: FontWeight.w600,
+                                    color: isSelected ? Colors.white : textColor,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }

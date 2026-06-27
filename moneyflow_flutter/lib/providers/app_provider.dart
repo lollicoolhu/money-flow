@@ -537,20 +537,23 @@ class AppProvider with ChangeNotifier {
   }
 
   /// 手动调整账户余额：生成一条 adjustment 流水记录（差额），并据此更新余额。
+  /// [date] 为该校正归属的日期（通常是所选月份 the 最后一天）；不传则用当前时间。
   /// 替代旧的月底反推矫正——余额变动在流水/账本里显式可追溯。
-  void adjustBalance(String accountId, double newBalance, {String note = ''}) {
+  void adjustBalance(String accountId, double newBalance,
+      {String note = '', DateTime? date}) {
     final index = _accounts.indexWhere((a) => a.id == accountId);
     if (index == -1) return;
     final acc = _accounts[index];
     final delta = double.parse((newBalance - acc.balance).toStringAsFixed(2));
     if (delta == 0) return;
+
     addTransaction(Transaction(
       id: const Uuid().v4(),
       accountId: accountId,
       type: TransactionType.adjustment,
       amount: delta,
       category: '余额修正',
-      date: DateTime.now(),
+      date: date ?? DateTime.now(),
       note: note.isEmpty ? '手动修改余额' : note,
     ));
   }
@@ -906,11 +909,85 @@ class AppProvider with ChangeNotifier {
     try {
       if (merge) {
         await _mergeBackupData(backupData);
-      } else {
-        await _replaceWithBackupData(backupData);
+        for (final acc in _accounts) {
+          _markDirty(acc.id);
+        }
+        for (final tx in _transactions) {
+          _markDirty(tx.id);
+        }
+        _markDirty('settings');
+        await _pushSync();
+        await saveData();
+        debugPrint('Data restored (merge) successfully');
+        return;
       }
 
-      // 标记所有记录为 dirty，走记录级推送
+      // ── 覆盖/替换模式 ─────────────────────────────────────────
+      // 替换前快照旧记录的 id（带类型），用于给被移除的记录打墓碑；
+      // 否则刷新时全量 pull 会把旧记录从服务器复活，污染/覆盖恢复结果。
+      final oldAccountIds = _accounts.map((a) => a.id).toSet();
+      final oldTxIds = _transactions.map((t) => t.id).toSet();
+
+      await _replaceWithBackupData(backupData);
+
+      final newIds = <String>{
+        ..._accounts.map((a) => a.id),
+        ..._transactions.map((t) => t.id),
+      };
+
+      // 拉取服务器记录索引（仅取 id→version/type，不写入内存，避免污染已替换的数据）。
+      final serverVersions = <String, int>{};
+      final serverTypes = <String, String>{};
+      final serverDeleted = <String, bool>{};
+      if (_currentUser != null) {
+        try {
+          int since = 0;
+          bool hasMore = true;
+          while (hasMore) {
+            final r =
+                await DatabaseService.pullSync(_currentUser!.username, since);
+            for (final rec in r.records) {
+              serverVersions[rec.recordId] = rec.version;
+              serverTypes[rec.recordId] = rec.type;
+              serverDeleted[rec.recordId] = rec.deleted;
+            }
+            if (r.cursor > since) since = r.cursor;
+            hasMore = r.hasMore && r.records.isNotEmpty;
+          }
+        } catch (e) {
+          debugPrint('restore: server index pull failed: $e');
+        }
+      }
+
+      // 用服务器真实版本号校准本地 CAS 版本，确保恢复内容能覆盖服务器旧值，
+      // 不会因 expectedVersion 不符触发「接受服务器版本」而把恢复结果回滚。
+      serverVersions.forEach((id, v) => _recordVersions[id] = v);
+
+      // 给「服务器上存在、但不在恢复数据里」的记录打墓碑（删除）。
+      serverVersions.forEach((id, v) {
+        if (id == 'settings') return;
+        if (serverDeleted[id] == true) return; // 已是墓碑
+        if (newIds.contains(id)) return; // 仍在恢复数据中
+        final type = serverTypes[id] ??
+            (oldAccountIds.contains(id) ? 'account' : 'transaction');
+        _tombstones[id] = type;
+        _dirty.add(id);
+      });
+      // 兜底：服务器索引拉取失败时，至少用本地旧快照打墓碑。
+      for (final id in oldAccountIds) {
+        if (!newIds.contains(id) && !_tombstones.containsKey(id)) {
+          _tombstones[id] = 'account';
+          _dirty.add(id);
+        }
+      }
+      for (final id in oldTxIds) {
+        if (!newIds.contains(id) && !_tombstones.containsKey(id)) {
+          _tombstones[id] = 'transaction';
+          _dirty.add(id);
+        }
+      }
+
+      // 标记恢复后的所有记录为 dirty，推送覆盖。
       for (final acc in _accounts) {
         _markDirty(acc.id);
       }
@@ -919,11 +996,10 @@ class AppProvider with ChangeNotifier {
       }
       _markDirty('settings');
 
-      // 记录级推送（同时保留旧 blob 兜底）
       await _pushSync();
       await saveData();
 
-      debugPrint('Data restored successfully');
+      debugPrint('Data restored (replace) successfully');
     } catch (e) {
       debugPrint('Restore backup failed: $e');
       rethrow;
